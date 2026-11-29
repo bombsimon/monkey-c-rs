@@ -1,8 +1,12 @@
 _default:
   @just --list
 
+# Pass criterion flags to compare, like `--save-baseline main` and then `--baseline main`
+bench *flags:
+    cargo bench -p monkey-c-bench --bench sdk_samples -- {{flags}}
+
 clippy:
-    cargo clippy --workspace --all-features --tests -- -D warnings
+    cargo clippy --workspace --all-features --all-targets -- -D warnings
 
 doc:
     RUSTDOCFLAGS="-D warnings" cargo doc --workspace --all-features --no-deps --keep-going

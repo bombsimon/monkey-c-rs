@@ -1,0 +1,19 @@
+[package]
+name = "monkey-c-bench"
+description = "Benchmarks for the Monkey C tools"
+publish = false
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dev-dependencies]
+criterion = "0.8"
+monkey-c-config.workspace = true
+monkey-c-linter.workspace = true
+monkey-c-parser.workspace = true
+tempfile = "3"
+
+[[bench]]
+name = "sdk_samples"
+harness = false

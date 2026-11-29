@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = [
+  "monkey-c-bench",
   "monkey-c-config",
   "monkey-c-coverage",
   "monkey-c-formatter",
