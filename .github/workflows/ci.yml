@@ -28,19 +28,19 @@ jobs:
           toolchain: stable
           components: rustfmt, clippy
 
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
+
       - name: fmt
-        run: cargo fmt --all -- --check
+        run: just format --check
 
       - name: clippy
-        run: cargo clippy --workspace --all-features --tests -- -D warnings
+        run: just clippy
 
       - name: doc
-        env:
-          RUSTDOCFLAGS: "-D warnings"
-        run: cargo doc --workspace --all-features --no-deps --keep-going
+        run: just doc
 
       - name: test
-        run: cargo test --workspace --all-features
+        run: just test
 
   docs:
     name: Docs
