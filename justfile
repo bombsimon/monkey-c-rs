@@ -5,14 +5,15 @@ clippy:
     cargo clippy --workspace --all-features --tests -- -D warnings
 
 doc:
-    RUSTDOCFLAGS="-D warnings" cargo doc --workspace --all-features --keep-going
+    RUSTDOCFLAGS="-D warnings" cargo doc --workspace --all-features --no-deps --keep-going
 
 docs:
     mdbook build docs
     lychee --offline --include-fragments --index-files index.html --exclude-path docs/book/404.html --no-progress docs/book
 
-format:
-    cargo fmt --all
+# Pass `--check` to report unformatted files instead of fixing them, like CI
+format *flags:
+    cargo fmt --all {{flags}}
 
 test:
     cargo test --workspace --all-features
