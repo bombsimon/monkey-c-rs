@@ -20,6 +20,9 @@
   coverage`: splicing probes into function bodies and rewriting jungle files.
   It knows nothing about the CLI, processes or the filesystem beyond string
   rewriting
+- monkey-c-bench contains the criterion benchmarks, run with `just bench`. It's
+  never published, and reads the SDK samples from an installed SDK since their
+  license doesn't allow committing them
 
 ## Styling
 
@@ -38,7 +41,7 @@
 
 - Prefer easy to read/easy to follow code over pre-mature optimizations
 - Always run `cargo fmt --all` to format all code
-- Always use `cargo clippy --all-features --tests` and address all warnings
+- Always use `cargo clippy --all-features --all-targets` and address all warnings
 - Always run `cargo doc` to ensure proper documentation.
 
 ## Testing
