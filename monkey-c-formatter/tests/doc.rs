@@ -92,6 +92,28 @@ fn test_line_comment_does_not_count_towards_fit() {
 }
 
 #[test]
+fn test_group_breaks_when_code_follows_a_line_comment() {
+    let doc = Doc::group(vec![
+        Doc::text("a"),
+        Doc::line_comment(" // first"),
+        Doc::line(),
+        Doc::text("&& b"),
+    ]);
+    assert_eq!(render(&doc, 80), "a // first\n&& b");
+}
+
+#[test]
+fn test_code_after_a_line_comment_moves_to_the_next_line() {
+    // No group can break here, so only the renderer can keep `b` out of the comment.
+    let doc = Doc::Indent(vec![
+        Doc::text("a"),
+        Doc::line_comment(" // first"),
+        Doc::text("&& b"),
+    ]);
+    assert_eq!(render(&doc, 80), "a // first\n    && b");
+}
+
+#[test]
 fn test_wide_characters_count_as_two_columns() {
     // "上海" is 6 bytes but 4 columns, so `f("上海")` is 9 columns wide rather than 11.
     let doc = call_args("\"上海\"");
