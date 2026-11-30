@@ -1334,6 +1334,28 @@ function f() {
     ));
 }
 
+/// An operand that's a chain of its own, like `a < b`, takes the comment after it, which must still
+/// end the line rather than swallow the rest of the condition.
+#[test]
+fn line_comment_after_nested_binary_operand() {
+    insta::assert_snapshot!(format_with(
+        r#"
+function f() {
+    if ((a < b) // first
+        && (c >= d)) { // second
+        x();
+    }
+    var y = a < b // first
+        && c >= d;
+    var z = a + b * c // product
+        + d;
+}
+"#
+        .trim(),
+        |formatter| formatter,
+    ));
+}
+
 /// The chain is laid out as the output reads, so dropping the parentheses doesn't leave it for the
 /// next run to break.
 #[test]

@@ -152,12 +152,39 @@ fn render_in(doc: &Doc, width: usize, mode: Mode) -> String {
         doc,
     }];
 
+    let mut line_comment_end: Option<usize> = None;
+
     while let Some(Command { indent, mode, doc }) = stack.pop() {
+        if line_comment_end.is_some_and(|end| out[end..].contains('\n')) {
+            line_comment_end = None;
+        }
+
+        // Code after a `//` comment would become part of it, so whatever layout put it there, it
+        // goes on the next line instead.
+        let continues_line = match doc {
+            Doc::Text(s) | Doc::LineComment(s) => !s.is_empty(),
+            Doc::Line | Doc::Fill(..) => mode == Mode::Flat,
+            _ => false,
+        };
+        if line_comment_end.is_some() && continues_line {
+            newline(&mut out, &mut col, indent);
+            line_comment_end = None;
+
+            if matches!(doc, Doc::Line) {
+                continue;
+            }
+        }
+
         match doc {
             Doc::Empty => {}
-            Doc::Text(s) | Doc::LineComment(s) => {
+            Doc::Text(s) => {
                 out.push_str(s);
                 col += display_width(s);
+            }
+            Doc::LineComment(s) => {
+                out.push_str(s);
+                col += display_width(s);
+                line_comment_end = Some(out.len());
             }
             Doc::HardLine => newline(&mut out, &mut col, indent),
             Doc::SoftLine => {
@@ -235,10 +262,12 @@ fn push_all<'a>(stack: &mut Vec<Command<'a>>, docs: &'a [Doc], indent: usize, mo
 /// Whether `group` fits flat in `remaining` columns, together with whatever follows it on the
 /// same line. The docs in `rest` keep their own mode, so the first line break an enclosing
 /// broken group will take ends the measurement; a line break inside the flat group itself
-/// (a [`Doc::HardLine`] or [`Doc::BlankLine`]) means it can never be flat.
+/// (a [`Doc::HardLine`] or [`Doc::BlankLine`]) means it can never be flat, and so does anything
+/// but a line break after a `//` comment, which would run into it.
 fn fits(group: &[Doc], rest: &[Command], mut remaining: usize) -> bool {
     let mut pending: Vec<(Mode, &Doc)> = group.iter().rev().map(|doc| (Mode::Flat, doc)).collect();
     let mut rest = rest.iter().rev();
+    let mut after_line_comment = false;
 
     loop {
         let (mode, doc) = match pending.pop() {
@@ -250,7 +279,8 @@ fn fits(group: &[Doc], rest: &[Command], mut remaining: usize) -> bool {
         };
 
         match doc {
-            Doc::Empty | Doc::LineComment(_) => {}
+            Doc::Empty => {}
+            Doc::LineComment(_) => after_line_comment = true,
             Doc::Fill(cells, _) => {
                 // A flat fill puts a space between its cells, just like a flat `Line`.
                 for (index, cell) in cells.iter().enumerate().rev() {
@@ -261,6 +291,7 @@ fn fits(group: &[Doc], rest: &[Command], mut remaining: usize) -> bool {
                     }
                 }
             }
+            Doc::Text(s) if after_line_comment && !s.is_empty() => return false,
             Doc::Text(s) => match remaining.checked_sub(display_width(s)) {
                 Some(left) => remaining = left,
                 None => return false,
@@ -274,6 +305,10 @@ fn fits(group: &[Doc], rest: &[Command], mut remaining: usize) -> bool {
             Doc::Line => {
                 if mode == Mode::Break {
                     return true;
+                }
+
+                if after_line_comment {
+                    return false;
                 }
 
                 match remaining.checked_sub(1) {
