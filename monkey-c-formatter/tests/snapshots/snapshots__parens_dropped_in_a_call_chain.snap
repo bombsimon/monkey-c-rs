@@ -1,0 +1,22 @@
+---
+source: monkey-c-formatter/tests/snapshots.rs
+expression: "format_with(r#\"\nfunction f() {\n    var result = (object.first(someLongArgument, anotherLongArgument, yetAnotherLongArgument)).second(lastArgument);\n    var nested = ((object.first(someLongArgument, anotherLongArgument)).second(yetAnotherLongArgument)).third(last);\n    var indexed = (object.first(someLongArgument, anotherLongArgument)[0]).second(yetAnotherLongArgument, last);\n    var subject = (View.findDrawableById(\"someLongIdentifier\")).setText(someLongArgument).setColor(color);\n    var kept = (object.first(someLongArgument, anotherLongArgument) /* why */).second(yetAnotherLongArgument);\n}\n\"#.trim(),\n|formatter| formatter,)"
+---
+function f() {
+    var result = object
+        .first(someLongArgument, anotherLongArgument, yetAnotherLongArgument)
+        .second(lastArgument);
+    var nested = object
+        .first(someLongArgument, anotherLongArgument)
+        .second(yetAnotherLongArgument)
+        .third(last);
+    var indexed = object
+        .first(someLongArgument, anotherLongArgument)[0]
+        .second(yetAnotherLongArgument, last);
+    var subject = View.findDrawableById("someLongIdentifier")
+        .setText(someLongArgument)
+        .setColor(color);
+    var kept = (object.first(someLongArgument, anotherLongArgument) /* why */).second(
+        yetAnotherLongArgument
+    );
+}

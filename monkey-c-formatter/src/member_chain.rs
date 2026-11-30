@@ -11,7 +11,7 @@ impl Printer<'_> {
     /// layout. [`MemberChain`] decides the layout; this handles the comments in the chain and
     /// renders its links.
     pub(crate) fn member_chain_to_doc(&self, expr: &Expr) -> Option<Doc> {
-        let chain = MemberChain::new(expr)?;
+        let chain = MemberChain::new(expr, |receiver| self.receiver_without_parens(receiver))?;
 
         if chain.inner_gaps().any(|gap| self.has_comments_in(gap)) {
             return None;
@@ -26,7 +26,7 @@ impl Printer<'_> {
             .collect();
         let layout = chain.layout(&commented_groups)?;
 
-        let mut head = vec![self.expr_with_leading(self.receiver_without_parens(chain.head))];
+        let mut head = vec![self.expr_with_leading(chain.head)];
         head.extend(
             chain
                 .head_links
@@ -118,9 +118,10 @@ struct GroupDoc {
 }
 
 impl<'a> MemberChain<'a> {
-    /// Split `expr` into a chain, or `None` when nothing after its head forms a group.
-    fn new(expr: &'a Expr) -> Option<Self> {
-        let (head, mut links) = flatten(expr);
+    /// Split `expr` into a chain, or `None` when nothing after its head forms a group. `receiver`
+    /// drops the parentheses the output won't keep, so the chain continues through them.
+    fn new(expr: &'a Expr, receiver: impl Fn(&'a Expr) -> &'a Expr) -> Option<Self> {
+        let (head, mut links) = flatten(expr, receiver);
         let is_member = |link: &ChainLink| matches!(link, ChainLink::Member(_));
         let is_call = |link: &ChainLink| matches!(link, ChainLink::Call(_));
 
@@ -248,8 +249,12 @@ fn broken_lines(groups: &[GroupDoc]) -> Doc {
 }
 
 /// Split `expr` into the innermost expression that is not a member access, call or index, and the
-/// links applied to it in source order.
-fn flatten(expr: &Expr) -> (&Expr, Vec<ChainLink<'_>>) {
+/// links applied to it in source order. Deciding the layout from parentheses the output drops would
+/// lay out a different chain than the next run sees.
+fn flatten<'a>(
+    expr: &'a Expr,
+    receiver: impl Fn(&'a Expr) -> &'a Expr,
+) -> (&'a Expr, Vec<ChainLink<'a>>) {
     let mut links = Vec::new();
     let mut current = expr;
 
@@ -267,7 +272,14 @@ fn flatten(expr: &Expr) -> (&Expr, Vec<ChainLink<'_>>) {
                 links.push(ChainLink::Index(e));
                 current = &e.object;
             }
-            _ => break,
+            _ => {
+                let unwrapped = receiver(current);
+                if std::ptr::eq(unwrapped, current) {
+                    break;
+                }
+
+                current = unwrapped;
+            }
         }
     }
 
@@ -297,10 +309,22 @@ mod tests {
         panic!("could not extract expression");
     }
 
+    fn keep_parens(expr: &Expr) -> &Expr {
+        expr
+    }
+
+    fn drop_parens(mut expr: &Expr) -> &Expr {
+        while let Expr::Paren(paren) = expr {
+            expr = &paren.inner;
+        }
+
+        expr
+    }
+
     /// The head's links and each group, written as `.name()` shapes.
     fn shape(src: &str) -> (String, Vec<String>) {
         let expr = parse(src);
-        let chain = MemberChain::new(&expr).expect("a chain");
+        let chain = MemberChain::new(&expr, keep_parens).expect("a chain");
         let text = |links: &[ChainLink]| {
             links
                 .iter()
@@ -321,7 +345,7 @@ mod tests {
     fn layout(src: &str, commented_groups: &[bool]) -> Option<ChainLayout> {
         let expr = parse(src);
 
-        MemberChain::new(&expr)
+        MemberChain::new(&expr, keep_parens)
             .expect("a chain")
             .layout(commented_groups)
     }
@@ -352,9 +376,27 @@ mod tests {
     }
 
     #[test]
+    fn the_chain_continues_through_dropped_parentheses() {
+        let expr = parse("((a.b(1)).c(2)).d(3)");
+        let chain = MemberChain::new(&expr, drop_parens).expect("a chain");
+
+        assert!(matches!(chain.head, Expr::Ident(_)));
+        assert_eq!(chain.groups.len(), 3);
+    }
+
+    #[test]
+    fn the_chain_stops_at_kept_parentheses() {
+        let expr = parse("(a.b(1)).c(2)");
+        let chain = MemberChain::new(&expr, keep_parens).expect("a chain");
+
+        assert!(matches!(chain.head, Expr::Paren(_)));
+        assert_eq!(chain.groups.len(), 1);
+    }
+
+    #[test]
     fn a_head_without_groups_is_not_a_chain() {
-        assert!(MemberChain::new(&parse("f()")).is_none());
-        assert!(MemberChain::new(&parse("a")).is_none());
+        assert!(MemberChain::new(&parse("f()"), keep_parens).is_none());
+        assert!(MemberChain::new(&parse("a"), keep_parens).is_none());
     }
 
     #[test]
