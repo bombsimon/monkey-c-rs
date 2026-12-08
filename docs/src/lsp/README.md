@@ -6,6 +6,8 @@ protocol can use the formatter and linter while you work. It gives you:
 - Lint findings and syntax errors as you type.
 - Formatting of the whole file, for example on save.
 - Lint fixes as code actions, either for a single finding or for the whole file.
+  [Unsafe fixes](../linter#unsafe-fixes) are only offered for a single finding,
+  so fixing the whole file on save never changes what the code does.
 - A code action to [ignore a finding](../linter#suppressing-findings) with a
   `rafiki: ignore` comment.
 

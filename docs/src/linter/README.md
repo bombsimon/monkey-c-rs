@@ -19,7 +19,8 @@ rafiki lint
    │                     ──────┬─────
    │                           ╰─────── comparison to boolean literal — `isPm == true` can be written as `isPm`
    │
-   │ Note: fix: replace with `isPm`
+   │ Note: unsafe fix: replace with `isPm`
+   │       apply it with `--fix --unsafe-fixes`
 ───╯
 ```
 
@@ -35,6 +36,21 @@ rafiki fmt
 A fix only changes the code the finding is about and leaves the rest as it is,
 so run the formatter afterwards to tidy up the layout. Findings without a fix
 are still reported, and the command exits with `1` while any remain.
+
+### Unsafe fixes
+
+Some fixes change what the code does, even when the new behaviour is almost
+certainly what was meant. These are unsafe and `--fix` leaves them alone. The
+finding says there's an unsafe fix and how to apply it:
+
+```sh
+rafiki lint --fix --unsafe-fixes
+```
+
+Set [`unsafe-fixes`](../configuration/settings#unsafe-fixes) to `true` in
+`rafiki.toml` to always apply them. The [rules table](rules) marks the rules
+that have unsafe fixes, and the editor offers them one finding at a time but
+never when fixing the whole file.
 
 ## Choosing rules
 
