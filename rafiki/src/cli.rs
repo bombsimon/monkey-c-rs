@@ -125,9 +125,15 @@ pub struct LintArgs {
     #[arg(long)]
     pub fix: bool,
 
-    /// Only run these rules, as a comma-separated list. Repeatable.
+    /// Only run these rules, as a comma-separated list. Repeatable. `all` runs
+    /// every rule, including the ones that are off by default.
     #[arg(long, value_delimiter = ',', value_name = "RULE")]
     pub enable: Vec<String>,
+
+    /// Run these rules on top of the enabled ones, as a comma-separated list.
+    /// Repeatable.
+    #[arg(long, value_delimiter = ',', value_name = "RULE")]
+    pub extend_enable: Vec<String>,
 
     /// Silence these rules, as a comma-separated list. Repeatable. A rule in
     /// both lists is silenced.
@@ -144,7 +150,7 @@ pub struct LintArgs {
 
 impl LintArgs {
     pub fn to_config(&self) -> LintConfig {
-        LintConfig::from_flags(&self.enable, &self.disable)
+        LintConfig::from_flags(&self.enable, &self.extend_enable, &self.disable)
     }
 }
 
@@ -156,7 +162,7 @@ fn available_rules_help() -> String {
 
     for rule in monkey_c_linter::rules::ALL {
         help.push_str("  ");
-        help.push_str(rule.name);
+        help.push_str(&monkey_c_linter::rules::listing(rule));
         help.push('\n');
     }
 

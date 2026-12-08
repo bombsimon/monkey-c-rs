@@ -16,7 +16,7 @@ use crate::settings;
 pub fn run(global: &GlobalArgs, args: &LintArgs) -> io::Result<bool> {
     if args.list_rules {
         for rule in rules::ALL {
-            println!("{}", rule.name);
+            println!("{}", rules::listing(rule));
         }
 
         return Ok(true);
@@ -72,7 +72,7 @@ fn validate_rule_names<'a>(names: impl Iterator<Item = &'a str>) -> io::Result<(
     );
     message.push_str("\n\nAvailable rules:\n");
     for rule in rules::ALL {
-        message.push_str(&format!("  {}\n", rule.name));
+        message.push_str(&format!("  {}\n", rules::listing(rule)));
     }
 
     Err(io::Error::new(io::ErrorKind::InvalidInput, message))
@@ -210,6 +210,7 @@ mod tests {
         LintSettings {
             enable: enable.iter().map(|s| s.to_string()).collect(),
             disable: disable.iter().map(|s| s.to_string()).collect(),
+            ..LintSettings::default()
         }
     }
 
@@ -229,6 +230,13 @@ mod tests {
         assert!(error.to_string().contains("bool-comparisons"), "{error}");
         // The message lists what the user could have meant.
         assert!(error.to_string().contains("  bool-comparison\n"), "{error}");
+    }
+
+    #[test]
+    fn all_is_accepted_in_enable_but_not_in_disable() {
+        validate_rule_names(settings(&["all"], &[]).named_rules()).expect("all enables every rule");
+        validate_rule_names(settings(&[], &["all"]).named_rules())
+            .expect_err("all is not a rule to disable");
     }
 
     #[test]

@@ -38,9 +38,12 @@ are still reported, and the command exits with `1` while any remain.
 
 ## Choosing rules
 
-Every rule runs by default. To turn some off, or to run only a few, use
-[`enable` and `disable`](../configuration/settings#lint) in `rafiki.toml` or
-the matching flags:
+Most rules run by default. Some are too noisy to impose on every project, so
+they're off until asked for, which the [rules table](rules) and
+`rafiki lint --list-rules` point out. To turn one of those on, use
+[`extend-enable`](../configuration/settings#extend-enable). To turn rules off,
+or to run only a few, use [`enable` and `disable`](../configuration/settings#lint)
+in `rafiki.toml` or the matching flags. `enable = ["all"]` runs every rule.
 
 ```sh
 rafiki lint --disable one-class-per-file

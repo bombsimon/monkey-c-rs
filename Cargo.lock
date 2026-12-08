@@ -596,6 +596,7 @@ version = "0.3.1"
 dependencies = [
  "ignore",
  "monkey-c-formatter",
+ "monkey-c-linter",
  "serde",
  "tempfile",
  "toml",

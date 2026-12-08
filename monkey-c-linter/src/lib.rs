@@ -9,7 +9,8 @@
 //!    at, such as `check_expr(&Expr, &LintContext) -> Option<Diagnostic>`.
 //! 2. Call the check from the matching `dispatch_*` function in [`visit`].
 //! 3. List the rule in [`rules::ALL`], and give it a page under `docs/src/linter/rules` linked
-//!    from `SUMMARY.md`. Run `just update-docs` to refresh the rules table.
+//!    from `SUMMARY.md`. Run `just update-docs` to refresh the rules table. Turn it off by default
+//!    if it's too noisy for every project, so it only runs through `extend-enable`.
 //!
 //! Findings silenced by a `rafiki: ignore` comment are dropped by [`lint`], so a rule never has to
 //! look at comments for that.

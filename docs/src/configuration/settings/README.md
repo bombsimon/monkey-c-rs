@@ -33,6 +33,7 @@ trailing-zeros = "preserve"
 
 [lint]
 enable = []
+extend-enable = []
 disable = []
 exclude = []
 
@@ -259,16 +260,36 @@ are often there on purpose, like lining up a table of values by precision.
 
 ### `enable`
 
-Rules to run. When the list is empty every rule runs, otherwise only the ones
-listed. `rafiki lint --list-rules` prints the names, and each rule is described
-under [Rules](../../linter/rules).
+Rules to run. When the list is empty the rules that are on by default run,
+otherwise only the ones listed. `"all"` runs every rule, including the ones that
+are off by default. `rafiki lint --list-rules` prints the names, and each rule
+is described under [Rules](../../linter/rules).
 
 - **Default:** `[]`
 - **Flag:** `--enable <RULE>`, comma separated or repeated
 
+The flag replaces the file's `enable` and `extend-enable`, so only the rules it
+names run.
+
+### `extend-enable`
+
+Rules to run on top of `enable`, like a rule that's off by default. `"all"`
+turns on every rule.
+
+```toml
+[lint]
+extend-enable = ["some-opt-in-rule"]
+```
+
+- **Default:** `[]`
+- **Flag:** `--extend-enable <RULE>`, comma separated or repeated
+
+The flag adds to the file's list instead of replacing it.
+
 ### `disable`
 
-Rules to turn off. A rule listed in both `enable` and `disable` is turned off.
+Rules to turn off. A rule listed in `disable` is turned off even when `enable`
+or `extend-enable` also lists it.
 
 - **Default:** `[]`
 - **Flag:** `--disable <RULE>`, comma separated or repeated

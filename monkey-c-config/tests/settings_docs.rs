@@ -59,6 +59,7 @@ fn every_setting_is_documented_at_its_default() {
     } = numbers;
     let LintConfig {
         enable,
+        extend_enable,
         disable,
         exclude: lint_exclude,
         per_file_ignores,
@@ -76,7 +77,8 @@ fn every_setting_is_documented_at_its_default() {
     assert!(exponent_padding.is_some() && float_suffix_case.is_some());
     assert!(double_suffix_case.is_some() && long_suffix_case.is_some());
     assert!(leading_zero.is_some() && trailing_zeros.is_some());
-    assert!(enable.is_some() && disable.is_some() && respect_gitignore.is_some());
+    assert!(enable.is_some() && extend_enable.is_some() && disable.is_some());
+    assert!(respect_gitignore.is_some());
     assert_eq!(*format_exclude, Some(Vec::new()));
     assert_eq!(*lint_exclude, Some(Vec::new()));
     assert_eq!(*files_exclude, Some(Vec::new()));
