@@ -1,0 +1,13 @@
+---
+source: monkey-c-formatter/tests/snapshots.rs
+expression: "format(\"function f() {\\n\\tif (foo) {\\n\\t\\t/* Hello\\n\\t\\t       world\\n\\t\\t * gutter */\\n\\t\\tx = 1; /* a\\n\\t\\t          b */\\n\\t}\\n}\\n\",)"
+---
+function f() {
+    if (foo) {
+        /* Hello
+               world
+         * gutter */
+        x = 1; /* a
+                  b */
+    }
+}
