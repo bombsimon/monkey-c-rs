@@ -1,0 +1,17 @@
+---
+source: monkey-c-formatter/tests/snapshots.rs
+expression: "format_with(r#\"\nfunction f() {\n    var k = (a // trailing\n        );\n    foo((a // trailing\n        ), b);\n    var r = (a\n        // own line\n        );\n    var s = (a /* block */) + 1;\n}\n\"#.trim(),\n|formatter| formatter,)"
+---
+function f() {
+    var k = (a // trailing
+    );
+    foo(
+        (a // trailing
+        ),
+        b
+    );
+    var r = (a
+    // own line
+    );
+    var s = (a /* block */) + 1;
+}
