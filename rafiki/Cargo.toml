@@ -15,8 +15,8 @@ name = "rafiki"
 path = "src/main.rs"
 
 [dependencies]
-ariadne = "0.6"
-clap = { version = "4", features = ["derive"] }
+ariadne.workspace = true
+clap.workspace = true
 clap_complete = "4"
 comfy-table.workspace = true
 ignore.workspace = true
