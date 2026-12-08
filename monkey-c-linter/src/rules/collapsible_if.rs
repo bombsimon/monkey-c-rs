@@ -88,9 +88,7 @@ fn check_collapsible_if(s: &IfStmt, ctx: &LintContext) -> Option<Diagnostic> {
         rule: RULE_IF,
         message: "this `if` and its single nested `if` can be collapsed by combining the conditions with `&&`".into(),
         span: header,
-        fix: Some(Fix {
-            edits: vec![header_edit, outer_brace],
-        }),
+        fix: Some(Fix::new(vec![header_edit, outer_brace])),
     })
 }
 
@@ -133,9 +131,7 @@ fn check_collapsible_else_if(s: &IfStmt, ctx: &LintContext) -> Option<Diagnostic
         rule: RULE_ELSE_IF,
         message: "this `else` block wraps a single `if` and can be written as `else if`".into(),
         span: header,
-        fix: Some(Fix {
-            edits: vec![header_edit, close_edit],
-        }),
+        fix: Some(Fix::new(vec![header_edit, close_edit])),
     })
 }
 

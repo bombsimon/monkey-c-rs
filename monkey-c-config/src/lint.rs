@@ -6,14 +6,15 @@ use std::collections::BTreeMap;
 /// The name that stands for every rule in `enable` and `extend-enable`, opt-in ones included.
 pub const ALL_RULES: &str = "all";
 
-/// Which lint rules run, resolved. An empty `enable` means the rules that are on by default, a
-/// non-empty one is an allowlist. `extend-enable` adds to either, and `disable` always subtracts,
-/// so a rule named in both is silenced.
+/// Which lint rules run and which fixes apply, resolved. An empty `enable` means the rules that
+/// are on by default, a non-empty one is an allowlist. `extend-enable` adds to either, and
+/// `disable` always subtracts, so a rule named in both is silenced.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LintSettings {
     pub enable: Vec<String>,
     pub extend_enable: Vec<String>,
     pub disable: Vec<String>,
+    pub unsafe_fixes: bool,
 }
 
 impl LintSettings {
@@ -34,6 +35,10 @@ impl LintSettings {
 
         if let Some(disable) = &config.disable {
             self.disable = disable.clone();
+        }
+
+        if let Some(unsafe_fixes) = config.unsafe_fixes {
+            self.unsafe_fixes = unsafe_fixes;
         }
 
         self
@@ -93,6 +98,7 @@ pub struct LintConfig {
     pub disable: Option<Vec<String>>,
     pub exclude: Option<Vec<String>>,
     pub per_file_ignores: Option<BTreeMap<String, Vec<String>>>,
+    pub unsafe_fixes: Option<bool>,
 }
 
 impl LintConfig {
@@ -175,6 +181,29 @@ mod tests {
             .with_overrides(&LintConfig::from_flags(&[], &[], &[]));
 
         assert!(!resolved.selects("bool-comparison"));
+    }
+
+    #[test]
+    fn unsafe_fixes_are_off_unless_a_layer_turns_them_on() {
+        assert!(!LintSettings::default().unsafe_fixes);
+
+        let file = LintConfig {
+            unsafe_fixes: Some(true),
+            ..LintConfig::default()
+        };
+        let flags = LintConfig {
+            unsafe_fixes: Some(false),
+            ..LintConfig::default()
+        };
+
+        let from_file = LintSettings::default().with_overrides(&file);
+        assert!(from_file.unsafe_fixes);
+        assert!(!from_file.with_overrides(&flags).unsafe_fixes);
+
+        let without_flags = LintSettings::default()
+            .with_overrides(&file)
+            .with_overrides(&LintConfig::default());
+        assert!(without_flags.unsafe_fixes);
     }
 
     fn extended(names: &[&str]) -> LintConfig {
@@ -266,6 +295,7 @@ mod tests {
             enable: vec!["a".to_string(), ALL_RULES.to_string()],
             extend_enable: vec!["b".to_string(), ALL_RULES.to_string()],
             disable: vec!["c".to_string(), ALL_RULES.to_string()],
+            ..LintSettings::default()
         };
 
         assert_eq!(
@@ -280,6 +310,7 @@ mod tests {
             enable: vec!["a".to_string(), ALL_RULES.to_string()],
             extend_enable: vec!["b".to_string(), ALL_RULES.to_string()],
             disable: vec!["c".to_string(), ALL_RULES.to_string()],
+            ..LintSettings::default()
         };
         settings.retain_rules(|_| false);
 

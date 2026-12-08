@@ -125,6 +125,15 @@ pub struct LintArgs {
     #[arg(long)]
     pub fix: bool,
 
+    /// Also apply fixes that change what the code does with `--fix`.
+    /// [default: disabled]
+    #[arg(long, overrides_with = "no_unsafe_fixes")]
+    pub unsafe_fixes: bool,
+
+    /// Only apply fixes that keep the code doing the same thing.
+    #[arg(long, overrides_with = "unsafe_fixes")]
+    pub no_unsafe_fixes: bool,
+
     /// Only run these rules, as a comma-separated list. Repeatable. `all` runs
     /// every rule, including the ones that are off by default.
     #[arg(long, value_delimiter = ',', value_name = "RULE")]
@@ -150,7 +159,10 @@ pub struct LintArgs {
 
 impl LintArgs {
     pub fn to_config(&self) -> LintConfig {
-        LintConfig::from_flags(&self.enable, &self.extend_enable, &self.disable)
+        LintConfig {
+            unsafe_fixes: flag_pair(self.unsafe_fixes, self.no_unsafe_fixes),
+            ..LintConfig::from_flags(&self.enable, &self.extend_enable, &self.disable)
+        }
     }
 }
 
@@ -469,6 +481,28 @@ mod tests {
         };
 
         assert_eq!(args.disable, vec!["a", "b"]);
+    }
+
+    #[test]
+    fn unsafe_fixes_overlay_only_when_given() {
+        let unsafe_fixes = |args: &[&str]| {
+            let cli = Cli::try_parse_from(args).expect("parses");
+            let Command::Lint(args) = cli.command else {
+                panic!("expected lint");
+            };
+
+            args.to_config().unsafe_fixes
+        };
+
+        assert_eq!(unsafe_fixes(&["rafiki", "lint"]), None);
+        assert_eq!(
+            unsafe_fixes(&["rafiki", "lint", "--unsafe-fixes"]),
+            Some(true)
+        );
+        assert_eq!(
+            unsafe_fixes(&["rafiki", "lint", "--unsafe-fixes", "--no-unsafe-fixes"]),
+            Some(false)
+        );
     }
 
     #[test]

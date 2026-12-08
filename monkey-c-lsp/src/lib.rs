@@ -262,8 +262,9 @@ fn format(
 ///   each carrying just that finding's fix and the diagnostic it resolves;
 /// - one `quickfix` per rule found in that range that adds a `rafiki: ignore`
 ///   comment for it, listed after the fixes since fixing beats silencing; and
-/// - a single `source.fixAll` action bundling every fixable finding, which an
-///   editor can run on save to apply all lint fixes at once.
+/// - a single `source.fixAll` action bundling every safe fix, which an editor
+///   can run on save. Unsafe fixes change what the code does, so they're only
+///   ever applied one at a time, by choice.
 fn code_actions(
     documents: &Documents,
     settings: &config::Settings,
@@ -294,7 +295,11 @@ fn code_actions(
 
         for finding in &requested {
             if let Some(fix) = &finding.fix {
-                let title = format!("Fix: {}", finding.message);
+                let title = if fix.is_safe() {
+                    format!("Fix: {}", finding.message)
+                } else {
+                    format!("Fix (unsafe): {}", finding.message)
+                };
                 actions.push(quick_fix(uri, &mapper, finding, title, fix));
             }
         }
@@ -353,8 +358,8 @@ fn quick_fix(
     })
 }
 
-/// A `source.fixAll` action applying every fixable finding at once, or `None`
-/// when nothing is fixable. Delegates to the linter's `apply_fixes` (which
+/// A `source.fixAll` action applying every safe fix at once, or `None` when
+/// nothing has one. Delegates to the linter's `apply_fixes` (which
 /// drops overlapping fixes so the result is well-formed) and emits it as a
 /// single whole-document edit — nested fixes that were skipped resolve on the
 /// next run, matching the CLI's `--fix`.
@@ -364,11 +369,16 @@ fn fix_all_action(
     mapper: &PositionMapper,
     findings: &[monkey_c_linter::Diagnostic],
 ) -> Option<CodeActionResponse> {
-    if !findings.iter().any(|finding| finding.fix.is_some()) {
+    let fixes: Vec<_> = findings
+        .iter()
+        .filter_map(|finding| finding.fix.as_ref())
+        .filter(|fix| fix.is_safe())
+        .collect();
+
+    if fixes.is_empty() {
         return None;
     }
 
-    let fixes = findings.iter().filter_map(|finding| finding.fix.as_ref());
     let fixed = monkey_c_linter::apply_fixes(text, fixes);
     if fixed == text {
         return None;

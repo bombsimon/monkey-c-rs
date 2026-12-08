@@ -36,6 +36,7 @@ enable = []
 extend-enable = []
 disable = []
 exclude = []
+unsafe-fixes = false
 
 [lint.per-file-ignores]
 # "tests/**" = ["naming-convention"]
@@ -296,6 +297,15 @@ or `extend-enable` also lists it.
 
 A rule name that doesn't exist is an error. Otherwise a typo in `enable` would
 turn every rule off and look like a clean run.
+
+### `unsafe-fixes`
+
+Whether `rafiki lint --fix` also applies fixes that change what the code does.
+They're almost always what was meant, but worth a look before committing. See
+[Fixing findings](../../linter#fixing-findings).
+
+- **Default:** `false`
+- **Flag:** `--unsafe-fixes` or `--no-unsafe-fixes`
 
 ### `exclude`
 

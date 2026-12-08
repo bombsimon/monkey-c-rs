@@ -52,7 +52,13 @@ pub fn run(global: &GlobalArgs, args: &LintArgs) -> io::Result<bool> {
 
         let selected = |rule: &str| lint_settings.selects(rule) && !ignored.contains(&rule);
 
-        lint_target(target, args.fix, &selected, &renderer)
+        lint_target(
+            target,
+            args.fix,
+            lint_settings.unsafe_fixes,
+            &selected,
+            &renderer,
+        )
     })
 }
 
@@ -85,6 +91,7 @@ fn validate_rule_names<'a>(names: impl Iterator<Item = &'a str>) -> io::Result<(
 fn lint_target(
     target: Target<'_>,
     fix: bool,
+    unsafe_fixes: bool,
     selected: &dyn Fn(&str) -> bool,
     renderer: &Renderer,
 ) -> io::Result<bool> {
@@ -96,7 +103,10 @@ fn lint_target(
     // Fixing is meaningless for stdin: there is no file to rewrite, so the
     // findings are reported instead.
     let (source, findings) = if let (true, Target::File(path)) = (fix, target) {
-        let fixes = initial_findings.iter().filter_map(|f| f.fix.as_ref());
+        let fixes = initial_findings
+            .iter()
+            .filter_map(|f| f.fix.as_ref())
+            .filter(|fix| unsafe_fixes || fix.is_safe());
         let fixed = apply_fixes(&source, fixes);
         if fixed != source {
             fs::write(path, &fixed)?;
@@ -156,30 +166,38 @@ fn render_finding(file: &str, source: &Source<&str>, finding: &Diagnostic, rende
 
 /// The `fix:` note for a finding. A fix's first non-empty replacement is the
 /// headline; any remaining edits (e.g. a brace removal) are summarised as a
-/// count so the note stays compact even when the untouched body is large.
+/// count so the note stays compact even when the untouched body is large. An
+/// unsafe fix says how to apply it, since `--fix` alone leaves it.
 fn fix_note(fix: &Fix, color: bool) -> String {
+    let label = if fix.is_safe() { "fix" } else { "unsafe fix" };
     let headline = fix.edits.iter().find(|edit| !edit.replacement.is_empty());
 
-    match headline {
+    let note = match headline {
         Some(edit) => {
             let replacement = highlight(&edit.replacement, color);
             let others = fix.edits.len() - 1;
 
             if others == 0 {
-                format!("fix: replace with `{replacement}`")
+                format!("{label}: replace with `{replacement}`")
             } else {
                 format!(
-                    "fix: replace with `{replacement}` (+{others} more edit{})",
+                    "{label}: replace with `{replacement}` (+{others} more edit{})",
                     plural(others)
                 )
             }
         }
         None => format!(
-            "fix: remove {} range{}",
+            "{label}: remove {} range{}",
             fix.edits.len(),
             plural(fix.edits.len())
         ),
+    };
+
+    if fix.is_safe() {
+        return note;
     }
+
+    format!("{note}\napply it with `--fix --unsafe-fixes`")
 }
 
 /// Tint a fix replacement. Each line is wrapped separately because ariadne's
@@ -203,6 +221,8 @@ fn plural(n: usize) -> &'static str {
 
 #[cfg(test)]
 mod tests {
+    use monkey_c_parser::ast::Span;
+
     use super::*;
     use crate::diagnostics;
 
@@ -252,6 +272,18 @@ mod tests {
     }
 
     #[test]
+    fn an_unsafe_fix_note_says_how_to_apply_it() {
+        let safe = Fix::single(Span { start: 0, end: 1 }, "a");
+        let r#unsafe = safe.clone().into_unsafe();
+
+        assert_eq!(fix_note(&safe, false), "fix: replace with `a`");
+        assert_eq!(
+            fix_note(&r#unsafe, false),
+            "unsafe fix: replace with `a`\napply it with `--fix --unsafe-fixes`"
+        );
+    }
+
+    #[test]
     fn a_fix_note_is_monochrome_when_colour_is_off() {
         assert_eq!(highlight("a\nb", false), "a\nb");
         assert!(highlight("a", true).contains("\u{1b}["));
@@ -275,7 +307,8 @@ mod tests {
         let path = dir.path().join("Two.mc");
         fs::write(&path, "class A {\n}\nclass B {\n}\n").expect("write fixture");
 
-        let clean = lint_target(Target::File(&path), true, &|_| true, &renderer).expect("lints");
+        let clean =
+            lint_target(Target::File(&path), true, false, &|_| true, &renderer).expect("lints");
 
         assert!(!clean, "an unfixable finding must fail the run");
     }

@@ -63,6 +63,7 @@ fn every_setting_is_documented_at_its_default() {
         disable,
         exclude: lint_exclude,
         per_file_ignores,
+        unsafe_fixes,
     } = &lint;
     let FilesConfig {
         exclude: files_exclude,
@@ -78,7 +79,7 @@ fn every_setting_is_documented_at_its_default() {
     assert!(double_suffix_case.is_some() && long_suffix_case.is_some());
     assert!(leading_zero.is_some() && trailing_zeros.is_some());
     assert!(enable.is_some() && extend_enable.is_some() && disable.is_some());
-    assert!(respect_gitignore.is_some());
+    assert!(unsafe_fixes.is_some() && respect_gitignore.is_some());
     assert_eq!(*format_exclude, Some(Vec::new()));
     assert_eq!(*lint_exclude, Some(Vec::new()));
     assert_eq!(*files_exclude, Some(Vec::new()));

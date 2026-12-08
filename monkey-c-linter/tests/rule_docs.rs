@@ -23,9 +23,9 @@ fn rules_dir() -> PathBuf {
 
 fn fix_label(fix: FixAvailability) -> &'static str {
     match fix {
-        FixAvailability::Always => "Yes",
-        FixAvailability::Sometimes => "Mostly",
-        FixAvailability::Never => "No",
+        FixAvailability::Safe => "Safe",
+        FixAvailability::Unsafe => "Unsafe",
+        FixAvailability::None => "None",
     }
 }
 

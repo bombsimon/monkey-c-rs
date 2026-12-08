@@ -9,8 +9,10 @@
 //!    at, such as `check_expr(&Expr, &LintContext) -> Option<Diagnostic>`.
 //! 2. Call the check from the matching `dispatch_*` function in [`visit`].
 //! 3. List the rule in [`rules::ALL`], and give it a page under `docs/src/linter/rules` linked
-//!    from `SUMMARY.md`. Run `just update-docs` to refresh the rules table. Turn it off by default
-//!    if it's too noisy for every project, so it only runs through `extend-enable`.
+//!    from `SUMMARY.md`. Run `just update-docs` to refresh the rules table. Mark a fix that
+//!    changes what the code does with [`Fix::into_unsafe`], and the rule as
+//!    [`rules::FixAvailability::Unsafe`]. Turn the rule off by default if it's too noisy for
+//!    every project, so it only runs through `extend-enable`.
 //!
 //! Findings silenced by a `rafiki: ignore` comment are dropped by [`lint`], so a rule never has to
 //! look at comments for that.
@@ -47,17 +49,46 @@ pub struct Edit {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Fix {
     pub edits: Vec<Edit>,
+    pub safety: FixSafety,
+}
+
+/// Whether applying a fix keeps the code doing the same thing. Unsafe fixes are what was almost
+/// certainly meant, but only run when asked for since they change behaviour.
+///
+/// See [ruff's fix safety](https://docs.astral.sh/ruff/linter/#fix-safety).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FixSafety {
+    Safe,
+    Unsafe,
 }
 
 impl Fix {
-    /// A fix of a single edit, which is what most rules need.
-    pub fn single(span: Span, replacement: impl Into<String>) -> Self {
+    /// A safe fix of several edits.
+    pub fn new(edits: Vec<Edit>) -> Self {
         Self {
-            edits: vec![Edit {
-                span,
-                replacement: replacement.into(),
-            }],
+            edits,
+            safety: FixSafety::Safe,
         }
+    }
+
+    /// A safe fix of a single edit, which is what most rules need.
+    pub fn single(span: Span, replacement: impl Into<String>) -> Self {
+        Self::new(vec![Edit {
+            span,
+            replacement: replacement.into(),
+        }])
+    }
+
+    /// The same fix, marked as changing what the code does.
+    pub fn into_unsafe(self) -> Self {
+        Self {
+            safety: FixSafety::Unsafe,
+            ..self
+        }
+    }
+
+    pub fn is_safe(&self) -> bool {
+        self.safety == FixSafety::Safe
     }
 }
 
@@ -116,6 +147,20 @@ pub fn apply_fixes<'a>(source: &str, fixes: impl IntoIterator<Item = &'a Fix>) -
 
     out.push_str(&source[cursor..]);
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn into_unsafe_marks_a_fix_unsafe() {
+        let safe = Fix::single(Span { start: 0, end: 1 }, "a");
+        let r#unsafe = safe.clone().into_unsafe();
+
+        assert!(safe.is_safe());
+        assert!(!r#unsafe.is_safe());
+    }
 }
 
 #[cfg(test)]
