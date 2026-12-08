@@ -14,6 +14,12 @@ pub enum Doc {
     LineComment(String),
     /// Always a newline followed by current indentation. Never flattened.
     HardLine,
+    /// A `/* … */` comment over several lines that started at `source_column`. Its later lines
+    /// move by as many columns as its start does, but never past the start of the line.
+    BlockComment {
+        source_column: usize,
+        lines: Vec<String>,
+    },
     /// Empty in flat mode; newline + indent in break mode.
     SoftLine,
     /// Space in flat mode; newline + indent in break mode.
@@ -160,6 +166,10 @@ fn render_in(doc: &Doc, width: usize, mode: Mode) -> String {
                 col += display_width(s);
             }
             Doc::HardLine => newline(&mut out, &mut col, indent),
+            Doc::BlockComment {
+                source_column,
+                lines,
+            } => write_block_comment(&mut out, &mut col, *source_column, lines),
             Doc::SoftLine => {
                 if mode == Mode::Break {
                     newline(&mut out, &mut col, indent);
@@ -225,6 +235,36 @@ fn newline(out: &mut String, col: &mut usize, indent: usize) {
     *col = indent;
 }
 
+fn write_block_comment(out: &mut String, col: &mut usize, source_column: usize, lines: &[String]) {
+    let shift = *col as isize - source_column as isize;
+    let Some((first, rest)) = lines.split_first() else {
+        return;
+    };
+
+    out.push_str(first);
+    *col += display_width(first);
+
+    for line in rest {
+        let line = shift_line(line, shift);
+        out.push('\n');
+        out.push_str(&line);
+        *col = display_width(&line);
+    }
+}
+
+/// Move `line` by `shift` columns, but never past the start of the line. Tabs count as one column,
+/// like the source column the shift is measured from, and the indentation is rewritten as spaces.
+fn shift_line(line: &str, shift: isize) -> String {
+    let content = line.trim_start_matches([' ', '\t']);
+    if content.is_empty() {
+        return String::new();
+    }
+
+    let indent = (line.len() - content.len()) as isize + shift;
+
+    format!("{}{content}", " ".repeat(indent.max(0) as usize))
+}
+
 /// Push `docs` so that the first one is rendered first.
 fn push_all<'a>(stack: &mut Vec<Command<'a>>, docs: &'a [Doc], indent: usize, mode: Mode) {
     for doc in docs.iter().rev() {
@@ -266,6 +306,12 @@ fn fits(group: &[Doc], rest: &[Command], mut remaining: usize) -> bool {
                 None => return false,
             },
             Doc::HardLine | Doc::BlankLine => return mode == Mode::Break,
+            Doc::BlockComment { lines, .. } => {
+                let first_width = lines.first().map_or(0, |line| display_width(line));
+
+                // Every line after the first starts at a column of its own.
+                return mode == Mode::Break && first_width <= remaining;
+            }
             Doc::SoftLine => {
                 if mode == Mode::Break {
                     return true;

@@ -1,0 +1,23 @@
+---
+source: monkey-c-formatter/tests/snapshots.rs
+expression: "format_width(r#\"\nfunction f() {\n    var centuries = days / 36525.0d; /* Time in Julian centuries from\n                                        1900 January 0.5 */\n    if (somethingLong && somethingElseLong && anotherCondition) { /* Start\n                                                                     end */\n        x = 1;\n    }\n    if (somethingLong && somethingElseLong && anotherCondition) { /* Start\n          stops at the start of the line */\n        x = 1;\n    }\n}\n\"#.trim(),\n40)"
+---
+function f() {
+    var centuries = days
+        / 36525.0d; /* Time in Julian centuries from
+                       1900 January 0.5 */
+    if (somethingLong
+        && somethingElseLong
+        && anotherCondition)
+    { /* Start
+         end */
+        x = 1;
+    }
+    if (somethingLong
+        && somethingElseLong
+        && anotherCondition)
+    { /* Start
+stops at the start of the line */
+        x = 1;
+    }
+}

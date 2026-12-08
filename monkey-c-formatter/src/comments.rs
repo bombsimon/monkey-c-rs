@@ -4,7 +4,7 @@
 use monkey_c_parser::ast::{CommentStmt, Expr, Span, Spanned, Type};
 
 use crate::Printer;
-use crate::doc::Doc;
+use crate::doc::{Doc, display_width};
 
 impl Printer<'_> {
     /// A name such as a class or function name, with the comments written before it.
@@ -350,28 +350,30 @@ impl Printer<'_> {
         Doc::line_comment(format!(" //{}", c.text.trim_end()))
     }
 
-    /// Render a `/* … */` comment as written, apart from indentation. Every line moves by as
-    /// much as the line the comment starts on, so banners, ` *` gutters and indented content keep
-    /// their layout relative to the code they belong to.
+    /// Render a `/* … */` comment as written, apart from indentation. Later lines move by as many
+    /// columns as the `/*` does, so banners, ` *` gutters and indented content keep their layout
+    /// relative to where the comment starts, whether it's on a line of its own or trails code.
     fn block_comment_to_doc(&self, comment: &CommentStmt) -> Doc {
         let text = &comment.text;
-        let Some((first_line, rest)) = text.split_once('\n') else {
+        if !text.contains('\n') {
             return Doc::text(format!("/*{text}*/"));
-        };
+        }
 
-        let source_indent = self.indent_at(comment.span.start);
+        let column = self.line_index.line_col(comment.span.start as u32).col as usize;
+        let line_start = comment.span.start - column;
+        let before_comment = &self.source[line_start..comment.span.start];
+        let source_column = display_width(&before_comment.replace('\t', " "));
 
-        // Drop what trails each line, including the `\r` of CRLF line endings, but keep the
-        // whitespace before an inline `*/`, as in `line 2 */`.
-        let mut lines: Vec<&str> = rest.split('\n').collect();
-        let last_line = lines.pop().unwrap_or_default();
-        let mut parts = vec![Doc::text(format!("/*{}", first_line.trim_end()))];
-        push_dedented_lines(&mut parts, lines, source_indent);
+        // Drop what trails each line, including the `\r` of CRLF line endings.
+        let lines = format!("/*{text}*/")
+            .split('\n')
+            .map(|line| line.trim_end().to_string())
+            .collect();
 
-        parts.push(Doc::HardLine);
-        parts.push(Doc::text(format!("{}*/", dedent(last_line, source_indent))));
-
-        Doc::concat(parts)
+        Doc::BlockComment {
+            source_column,
+            lines,
+        }
     }
 
     /// Push the comments before the `;` at `semi_pos` and then the `;`, as in `expr /* c */;`.

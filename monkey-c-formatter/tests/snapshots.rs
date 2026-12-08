@@ -105,6 +105,35 @@ function f() {
 }
 
 #[test]
+fn trailing_block_comment_lines_follow_open_when_code_wraps() {
+    insta::assert_snapshot!(format_width(
+        r#"
+function f() {
+    var centuries = days / 36525.0d; /* Time in Julian centuries from
+                                        1900 January 0.5 */
+    if (somethingLong && somethingElseLong && anotherCondition) { /* Start
+                                                                     end */
+        x = 1;
+    }
+    if (somethingLong && somethingElseLong && anotherCondition) { /* Start
+          stops at the start of the line */
+        x = 1;
+    }
+}
+"#
+        .trim(),
+        40
+    ));
+}
+
+#[test]
+fn tab_indented_block_comment_lines_follow_open() {
+    insta::assert_snapshot!(format(
+        "function f() {\n\tif (foo) {\n\t\t/* Hello\n\t\t       world\n\t\t * gutter */\n\t\tx = 1; /* a\n\t\t          b */\n\t}\n}\n",
+    ));
+}
+
+#[test]
 fn wide_characters_are_measured_by_display_width() {
     // Each line is 43 columns but 47 or more bytes, so it only fits when measured by display
     // width.

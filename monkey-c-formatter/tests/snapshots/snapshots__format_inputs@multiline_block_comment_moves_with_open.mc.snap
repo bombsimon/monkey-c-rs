@@ -1,0 +1,39 @@
+---
+source: monkey-c-formatter/tests/snapshots.rs
+input_file: monkey-c-formatter/tests/snapshot_inputs/multiline_block_comment_moves_with_open.mc
+---
+function f() {
+    if (foo) { /* Hello
+                  world */
+        var y = 1;
+    }
+    if (foo) {
+        /* Hello world */
+        var x = 1;
+    }
+    if (foo) {
+        /* Hello
+               world */
+        var x = 1;
+    }
+    if (foo) {
+        /* Hello
+world */
+        var x = 1;
+    }
+    if (foo) {
+        /* -> Here
+          |
+   _______|
+  |
+  |
+ See */
+        var x = 1;
+    }
+    if (foo) { // First
+        // Second
+        // Third
+        // Fourth
+        var x = 1;
+    }
+}
