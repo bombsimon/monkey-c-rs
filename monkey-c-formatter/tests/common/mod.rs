@@ -12,8 +12,9 @@ use monkey_c_parser::token;
 use crate::common::meaning::meaning;
 
 /// Run `formatter` over `src` and enforce the invariants every output must hold: the code means the
-/// same with every comment kept in order, no line ends in whitespace, and with every rewrite turned
-/// off the tokens are the same with every comment in the same place between them.
+/// same with every comment kept in order, no line ends in whitespace, formatting again changes
+/// nothing, and with every rewrite turned off the tokens are the same with every comment in the
+/// same place between them.
 pub fn run(src: &str, formatter: Formatter) -> String {
     let output = Parser::new(src).parse().expect("should parse");
     let formatted = formatter.format(src, &output);
@@ -27,6 +28,10 @@ pub fn run(src: &str, formatter: Formatter) -> String {
         comments(&reparsed.comments.comments),
         "formatting moved, added or dropped a comment:\n{formatted}",
     );
+
+    // A rewrite that only settles on a later run fails `fmt --check` right after `fmt`.
+    let again = formatter.format(&formatted, &reparsed);
+    assert_eq!(formatted, again, "formatting again changed the output");
 
     let before = meaning(Parser::new(src).parse().expect("should parse").ast);
     let after = meaning(reparsed.ast);

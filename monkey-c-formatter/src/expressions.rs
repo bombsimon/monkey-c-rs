@@ -50,6 +50,11 @@ impl Printer<'_> {
                 .map(|(_, op_pos)| *op_pos)
                 .unwrap_or(outer_max_pos);
 
+            // Asked before rendering the operand, since a nested chain takes the comment after it.
+            let breaks = ops
+                .get(i)
+                .is_some_and(|(_, op_pos)| self.token_starts_new_line(span.end, *op_pos));
+
             let inner = match operand.expr {
                 Expr::Binary(e) if operand.parenthesized => Doc::concat(vec![
                     Doc::text("("),
@@ -80,7 +85,6 @@ impl Printer<'_> {
                 // A comment after the operator that ends the line keeps the operator at the end of
                 // the line in front of it, as in `left || // c`, rather than moving past it.
                 let comment_after_op = self.node_starts_new_line(op_end, next_start);
-                let breaks = self.token_starts_new_line(span.end, op_pos);
                 parts.push(self.drain_before_token(span.end, op_pos));
 
                 if comment_after_op {
@@ -342,19 +346,31 @@ impl Printer<'_> {
                 true,
                 expr.span().end.min(outer_max_pos),
             ),
-            Expr::Paren(e) => {
-                let inner_end = e.inner.span().end;
-                let paren_end = e.span.end.min(outer_max_pos);
-
-                Doc::concat(vec![
-                    Doc::text("("),
-                    self.expr_with_leading_bounded(&e.inner, paren_end),
-                    self.drain_trailing_doc(inner_end, paren_end),
-                    Doc::text(")"),
-                ])
-            }
+            Expr::Paren(e) => self.paren_to_doc(e, e.span.end.min(outer_max_pos)),
             _ => self.expr_inner_to_doc(expr),
         }
+    }
+
+    /// `(inner)` with the comments before `)`, which moves to a line of its own when one of them
+    /// ends the line. Asked before rendering `inner`, since a nested chain takes those comments.
+    fn paren_to_doc(&self, paren: &ParenExpr, max_pos: usize) -> Doc {
+        let inner_end = paren.inner.span().end;
+        let close_starts_line = self.token_starts_new_line(inner_end, max_pos);
+        let inner = self.expr_with_leading_bounded(&paren.inner, max_pos);
+        let trailing = self.drain_before_token(inner_end, max_pos);
+        let before_close = if close_starts_line {
+            Doc::HardLine
+        } else {
+            Doc::Empty
+        };
+
+        Doc::concat(vec![
+            Doc::text("("),
+            inner,
+            trailing,
+            before_close,
+            Doc::text(")"),
+        ])
     }
 
     pub(crate) fn expr_inner_to_doc(&self, expr: &Expr) -> Doc {
@@ -491,16 +507,7 @@ impl Printer<'_> {
             Expr::Dict(e) => self.format_dict(e),
             Expr::Lit(e) => Doc::text(literal_text(&e.value, &self.numbers)),
             Expr::Ident(e) => Doc::text(&e.name),
-            Expr::Paren(e) => {
-                let inner_end = e.inner.span().end;
-
-                Doc::concat(vec![
-                    Doc::text("("),
-                    self.expr_with_leading_bounded(&e.inner, e.span.end),
-                    self.drain_trailing_doc(inner_end, e.span.end),
-                    Doc::text(")"),
-                ])
-            }
+            Expr::Paren(e) => self.paren_to_doc(e, e.span.end),
             Expr::Me(_) => Doc::text("me"),
             Expr::Self_(_) => Doc::text("self"),
             Expr::Bling(_) => Doc::text("$"),

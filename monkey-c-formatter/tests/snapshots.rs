@@ -31,14 +31,8 @@ fn format_short_array_element_width(src: &str, element_width: usize) -> String {
     )
 }
 
-/// Formats with the settings `configure` picks, and checks the result is already formatted, since a
-/// rewrite that's undone or redone by the next run would make the output flip between two forms.
 fn format_with(src: &str, configure: impl Fn(Formatter) -> Formatter) -> String {
-    let formatted = run(src, configure(Formatter::new()));
-    let again = run(&formatted, configure(Formatter::new()));
-    assert_eq!(formatted, again, "formatting again changed the output");
-
-    formatted
+    run(src, configure(Formatter::new()))
 }
 
 fn format_aligned_width(src: &str, width: usize) -> String {
@@ -1333,6 +1327,68 @@ function f() {
         throw (error);
     }
     return (foo());
+}
+"#
+        .trim(),
+        |formatter| formatter,
+    ));
+}
+
+/// An operand that's a chain of its own, like `a < b`, takes the comment after it, which must still
+/// end the line rather than swallow the rest of the condition.
+#[test]
+fn line_comment_after_nested_binary_operand() {
+    insta::assert_snapshot!(format_with(
+        r#"
+function f() {
+    if ((a < b) // first
+        && (c >= d)) { // second
+        x();
+    }
+    var y = a < b // first
+        && c >= d;
+    var z = a + b * c // product
+        + d;
+}
+"#
+        .trim(),
+        |formatter| formatter,
+    ));
+}
+
+/// A comment before the `)` of kept parentheses ends its line, so the `)` can't share it.
+#[test]
+fn line_comment_before_closing_paren() {
+    insta::assert_snapshot!(format_with(
+        r#"
+function f() {
+    var k = (a // trailing
+        );
+    foo((a // trailing
+        ), b);
+    var r = (a
+        // own line
+        );
+    var s = (a /* block */) + 1;
+}
+"#
+        .trim(),
+        |formatter| formatter,
+    ));
+}
+
+/// The chain is laid out as the output reads, so dropping the parentheses doesn't leave it for the
+/// next run to break.
+#[test]
+fn parens_dropped_in_a_call_chain() {
+    insta::assert_snapshot!(format_with(
+        r#"
+function f() {
+    var result = (object.first(someLongArgument, anotherLongArgument, yetAnotherLongArgument)).second(lastArgument);
+    var nested = ((object.first(someLongArgument, anotherLongArgument)).second(yetAnotherLongArgument)).third(last);
+    var indexed = (object.first(someLongArgument, anotherLongArgument)[0]).second(yetAnotherLongArgument, last);
+    var subject = (View.findDrawableById("someLongIdentifier")).setText(someLongArgument).setColor(color);
+    var kept = (object.first(someLongArgument, anotherLongArgument) /* why */).second(yetAnotherLongArgument);
 }
 "#
         .trim(),

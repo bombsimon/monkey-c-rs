@@ -1,0 +1,16 @@
+---
+source: monkey-c-formatter/tests/snapshots.rs
+expression: "format_with(r#\"\nfunction f() {\n    if ((a < b) // first\n        && (c >= d)) { // second\n        x();\n    }\n    var y = a < b // first\n        && c >= d;\n    var z = a + b * c // product\n        + d;\n}\n\"#.trim(),\n|formatter| formatter,)"
+---
+function f() {
+    if (a < b // first
+        && c >= d)
+    { // second
+        x();
+    }
+    var y = a < b // first
+        && c >= d;
+    var z = a
+        + b * c // product
+        + d;
+}
