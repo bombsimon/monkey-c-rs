@@ -34,7 +34,7 @@ pub const ALL: &[Rule] = &[
     Rule {
         name: bool_comparison::RULE,
         summary: "Comparing with `true` or `false`",
-        fix: FixAvailability::Safe,
+        fix: FixAvailability::Unsafe,
         enabled_by_default: true,
     },
     Rule {

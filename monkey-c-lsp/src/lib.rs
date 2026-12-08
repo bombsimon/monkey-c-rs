@@ -472,8 +472,8 @@ fn respond(
 mod tests {
     use super::*;
 
-    /// The titles of the `quickfix` actions offered for the whole of `line` in `text`.
-    fn quick_fix_titles(text: &str, line: u32) -> Vec<String> {
+    /// The titles of the `kind` actions offered for the whole of `line` in `text`.
+    fn action_titles(text: &str, line: u32, kind: &str) -> Vec<String> {
         let uri: Uri = serde_json::from_value(serde_json::json!("file:///a.mc")).expect("uri");
         let documents = Documents::from([(uri, text.to_string())]);
         let params: CodeActionParams = serde_json::from_value(serde_json::json!({
@@ -482,7 +482,7 @@ mod tests {
                 "start": { "line": line, "character": 0 },
                 "end": { "line": line + 1, "character": 0 },
             },
-            "context": { "diagnostics": [], "only": ["quickfix"] },
+            "context": { "diagnostics": [], "only": [kind] },
         }))
         .expect("params");
 
@@ -495,6 +495,19 @@ mod tests {
             .collect()
     }
 
+    fn quick_fix_titles(text: &str, line: u32) -> Vec<String> {
+        action_titles(text, line, "quickfix")
+    }
+
+    #[test]
+    fn fix_all_leaves_unsafe_fixes_out() {
+        assert!(action_titles("var a = b == true;\n", 0, "source.fixAll").is_empty());
+        assert_eq!(
+            action_titles("function f() {\n    a = a + 1;\n}\n", 0, "source.fixAll"),
+            vec!["Fix all auto-fixable lint problems"]
+        );
+    }
+
     #[test]
     fn offers_to_ignore_each_rule_after_the_fixes() {
         let text = "function f() {\n    a = a + (b == true);\n}\n";
@@ -503,7 +516,7 @@ mod tests {
             quick_fix_titles(text, 1),
             vec![
                 "Fix: `a = a + …` can be written as `a += (b == true)`",
-                "Fix: comparison to boolean literal — `b == true` can be written as `b`",
+                "Fix (unsafe): comparison to boolean literal — `b == true` can be written as `b`",
                 "Ignore `compound-assignment` with a comment",
                 "Ignore `bool-comparison` with a comment",
             ]

@@ -19,7 +19,8 @@ rafiki lint
    │                     ──────┬─────
    │                           ╰─────── comparison to boolean literal — `isPm == true` can be written as `isPm`
    │
-   │ Note: fix: replace with `isPm`
+   │ Note: unsafe fix: replace with `isPm`
+   │       apply it with `--fix --unsafe-fixes`
 ───╯
 ```
 

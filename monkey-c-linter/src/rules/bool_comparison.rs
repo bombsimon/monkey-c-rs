@@ -11,6 +11,9 @@
 //! as `ready() == true`. When the surviving operand is a binary or ternary
 //! expression and the rewrite negates it, it is wrapped in parentheses so `!`
 //! still binds the whole expression: `a < b == false` becomes `!(a < b)`.
+//!
+//! The fix is unsafe, since without types the operand may not be a `Boolean`: when `x` is `null`,
+//! `x == false` is false but `!x` is true.
 use monkey_c_parser::ast::{BinaryOperator, Expr, LiteralValue};
 
 use crate::visit::LintContext;
@@ -60,7 +63,7 @@ pub fn check_expr(expr: &Expr, ctx: &LintContext) -> Option<Diagnostic> {
             "comparison to boolean literal — `{full}` can be written as `{replacement}`"
         ),
         span: binary.span,
-        fix: Some(Fix::single(binary.span, replacement)),
+        fix: Some(Fix::single(binary.span, replacement).into_unsafe()),
     })
 }
 

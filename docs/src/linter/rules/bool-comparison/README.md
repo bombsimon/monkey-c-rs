@@ -23,12 +23,21 @@ An `==` or `!=` where one side is `true` or `false`, on either side:
 When the fix negates a comparison or a ternary, it adds parentheses so the `!`
 applies to all of it: `a < b == false` becomes `!(a < b)`.
 
+## Fix safety
+
+The fix is [unsafe](../../../linter#unsafe-fixes), as the linter can't tell whether the
+value is a `Boolean`. When `ready` is `null`, `ready == false` is false but
+`!ready` is true, so an unset value takes the other branch. Values that may be
+`null` are common, like a setting read with `Properties.getValue`.
+
 ## What it leaves alone
 
 - A comparison between two literals, like `true == false`.
 - Other operators, like `count > 0`.
 
 ## Example
+
+With `rafiki lint --fix --unsafe-fixes`:
 
 ```monkey-c
 // Before
