@@ -108,8 +108,7 @@ pub fn resolve(source: &ConfigSource, params: &serde_json::Value) -> (Settings, 
             "unknown lint rules in rafiki.toml: {}",
             unknown.join(", ")
         ));
-        lint.enable.retain(|name| rules::exists(name));
-        lint.disable.retain(|name| rules::exists(name));
+        lint.retain_rules(rules::exists);
 
         for listed in resolved
             .config
@@ -266,6 +265,18 @@ mod tests {
         let (settings, warnings) = resolve(&ConfigSource::File(path), &json!({}));
 
         assert!(settings.lint.selects("naming-convention"));
+        assert_eq!(warnings.len(), 1);
+        assert!(warnings[0].contains("not-a-rule"));
+    }
+
+    #[test]
+    fn extend_enable_and_all_are_loaded_from_the_file() {
+        let (_dir, path) =
+            project("[lint]\nenable = [\"all\"]\nextend-enable = [\"not-a-rule\"]\n");
+        let (settings, warnings) = resolve(&ConfigSource::File(path), &json!({}));
+
+        assert!(settings.lint.selects("naming-convention"));
+        assert!(settings.lint.extend_enable.is_empty());
         assert_eq!(warnings.len(), 1);
         assert!(warnings[0].contains("not-a-rule"));
     }

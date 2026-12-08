@@ -16,6 +16,7 @@ pub struct Rule {
     /// A short description, shown in the rules table of the documentation.
     pub summary: &'static str,
     pub fix: FixAvailability,
+    pub enabled_by_default: bool,
 }
 
 /// Whether a rule's findings come with a fix `--fix` can apply.
@@ -30,61 +31,103 @@ pub enum FixAvailability {
 }
 
 /// Every rule, in alphabetical order. The single source of truth for the
-/// `--enable`/`--disable` flags, their help listing and the rules table in the docs.
+/// `--enable`/`--extend-enable`/`--disable` flags, their help listing and the rules table in the docs.
 pub const ALL: &[Rule] = &[
     Rule {
         name: bool_comparison::RULE,
         summary: "Comparing with `true` or `false`",
         fix: FixAvailability::Always,
+        enabled_by_default: true,
     },
     Rule {
         name: collapsible_if::RULE_ELSE_IF,
         summary: "An `else` block that only contains an `if`",
         fix: FixAvailability::Always,
+        enabled_by_default: true,
     },
     Rule {
         name: collapsible_if::RULE_IF,
         summary: "An `if` that only contains another `if`",
         fix: FixAvailability::Always,
+        enabled_by_default: true,
     },
     Rule {
         name: compound_assignment::RULE,
         summary: "`x = x + n` instead of `x += n`",
         fix: FixAvailability::Always,
+        enabled_by_default: true,
     },
     Rule {
         name: ifs_same_cond::RULE,
         summary: "Two branches of an `if` chain with the same condition",
         fix: FixAvailability::Never,
+        enabled_by_default: true,
     },
     Rule {
         name: invalid_directive::RULE,
         summary: "A `rafiki:` comment that isn't a valid directive",
         fix: FixAvailability::Never,
+        enabled_by_default: true,
     },
     Rule {
         name: naming_convention::RULE,
         summary: "Names that don't follow Garmin's coding conventions",
         fix: FixAvailability::Never,
+        enabled_by_default: true,
     },
     Rule {
         name: one_class_per_file::RULE,
         summary: "More than one class in a file",
         fix: FixAvailability::Never,
+        enabled_by_default: true,
     },
     Rule {
         name: super_initializer_call::RULE,
         summary: "An `initialize` that doesn't call the parent's",
         fix: FixAvailability::Never,
+        enabled_by_default: true,
     },
     Rule {
         name: unused_ignore::RULE,
         summary: "A rule in a `rafiki: ignore` comment with nothing to silence",
         fix: FixAvailability::Always,
+        enabled_by_default: true,
     },
 ];
 
+/// How `--list-rules` and the help name a rule, marking the ones that only run when asked for.
+pub fn listing(rule: &Rule) -> String {
+    if rule.enabled_by_default {
+        rule.name.to_string()
+    } else {
+        format!("{} (off by default)", rule.name)
+    }
+}
+
+/// The rule in [`ALL`] called `name`.
+pub fn find(name: &str) -> Option<&'static Rule> {
+    ALL.iter().find(|rule| rule.name == name)
+}
+
 /// Whether `name` is one of the rules in [`ALL`].
 pub fn exists(name: &str) -> bool {
-    ALL.iter().any(|rule| rule.name == name)
+    find(name).is_some()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn listing_marks_rules_that_are_off_by_default() {
+        let rule = Rule {
+            name: "noisy",
+            summary: "",
+            fix: FixAvailability::Never,
+            enabled_by_default: false,
+        };
+
+        assert_eq!(listing(&rule), "noisy (off by default)");
+        assert_eq!(listing(&ALL[0]), ALL[0].name);
+    }
 }

@@ -29,9 +29,16 @@ fn fix_label(fix: FixAvailability) -> &'static str {
     }
 }
 
+fn default_label(enabled_by_default: bool) -> &'static str {
+    if enabled_by_default { "On" } else { "Off" }
+}
+
 /// A Markdown table with every column padded to its widest cell.
-fn markdown_table(header: [&str; 3], rows: &[[String; 3]]) -> String {
-    let widths: Vec<usize> = (0..3)
+fn markdown_table<const COLUMNS: usize>(
+    header: [&str; COLUMNS],
+    rows: &[[String; COLUMNS]],
+) -> String {
+    let widths: Vec<usize> = (0..COLUMNS)
         .map(|column| {
             rows.iter()
                 .map(|row| row[column].chars().count())
@@ -41,7 +48,7 @@ fn markdown_table(header: [&str; 3], rows: &[[String; 3]]) -> String {
         })
         .collect();
 
-    let line = |cells: [&str; 3]| {
+    let line = |cells: [&str; COLUMNS]| {
         let padded: Vec<String> = cells
             .iter()
             .zip(&widths)
@@ -56,14 +63,14 @@ fn markdown_table(header: [&str; 3], rows: &[[String; 3]]) -> String {
     table.push_str(&format!("| {} |\n", separator.join(" | ")));
 
     for row in rows {
-        table.push_str(&line([&row[0], &row[1], &row[2]]));
+        table.push_str(&line(row.each_ref().map(String::as_str)));
     }
 
     table
 }
 
 fn rules_table() -> String {
-    let rows: Vec<[String; 3]> = rules::ALL
+    let rows: Vec<[String; 4]> = rules::ALL
         .iter()
         .map(|rule| {
             [
@@ -71,11 +78,12 @@ fn rules_table() -> String {
                 // A bare `|` would end the cell, even inside backticks.
                 rule.summary.replace('|', "\\|"),
                 fix_label(rule.fix).to_string(),
+                default_label(rule.enabled_by_default).to_string(),
             ]
         })
         .collect();
 
-    markdown_table(["Rule", "Flags", "Fix"], &rows)
+    markdown_table(["Rule", "Flags", "Fix", "Default"], &rows)
 }
 
 #[test]
