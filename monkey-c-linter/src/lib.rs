@@ -16,9 +16,11 @@
 //!
 //! Findings silenced by a `rafiki: ignore` comment are dropped by [`lint`], so a rule never has to
 //! look at comments for that.
+mod class_members;
 pub mod rules;
 mod structural;
 pub mod suppression;
+mod traverse;
 pub mod visit;
 
 use monkey_c_parser::ast::Span;
@@ -105,7 +107,11 @@ pub fn lint_selected(
     source: &str,
     selected: impl Fn(&str) -> bool,
 ) -> Vec<Diagnostic> {
-    let ctx = LintContext { source };
+    let ctx = LintContext {
+        source,
+        class: None,
+        function: None,
+    };
     let mut diags = Vec::new();
     visit::walk(&output.ast, &ctx, &mut diags);
 

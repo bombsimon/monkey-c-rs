@@ -256,6 +256,15 @@ fn type_kind_eq(a: &TypeKind, b: &TypeKind) -> bool {
     }
 }
 
+/// `expr` without any parentheses around it.
+pub fn strip_parens(expr: &Expr) -> &Expr {
+    if let Expr::Paren(paren) = expr {
+        return strip_parens(&paren.inner);
+    }
+
+    expr
+}
+
 /// Whether evaluating `expr` twice gives the same value without changing anything, so no call,
 /// `new`, assignment or `++` / `--`. Array and dictionary literals build a new object each time, so
 /// they're not pure either.

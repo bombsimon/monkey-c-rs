@@ -7,12 +7,13 @@
 //! }
 //! ```
 //!
-//! Inside the function the name refers to the parameter, so the member is never set. Index
-//! accesses are left alone since the index could have side effects, and there's no fix since the
-//! intended code depends on what the author meant.
+//! Inside the function the name refers to the parameter, so the member is never set. When that's
+//! the case the message suggests `me.x = x`. Index accesses are left alone since the index could
+//! have side effects, and there's no fix since the intended code depends on what the author meant.
 use monkey_c_parser::ast::{AssignOperator, Expr};
 
 use crate::Diagnostic;
+use crate::structural::strip_parens;
 use crate::visit::LintContext;
 
 pub const RULE: &str = "self-assignment";
@@ -33,12 +34,42 @@ pub fn check_expr(expr: &Expr, ctx: &LintContext) -> Option<Diagnostic> {
     let target_span = assign.target.span();
     let target_text = ctx.source[target_span.start..target_span.end].trim();
 
+    let message = if let Some(name) = shadowed_member(&assign.target, ctx) {
+        format!(
+            "`{name}` is assigned to itself, which does nothing. To set the member `{name}`, \
+             write `me.{name} = {name}`"
+        )
+    } else {
+        format!("`{target_text}` is assigned to itself, which does nothing")
+    };
+
     Some(Diagnostic {
         rule: RULE,
-        message: format!("`{target_text}` is assigned to itself, which does nothing"),
+        message,
         span: assign.span,
         fix: None,
     })
+}
+
+/// The name in `target` when it's a parameter of the function hiding a member of its class, the
+/// mix-up this rule mostly catches.
+fn shadowed_member<'a>(target: &'a Expr, ctx: &LintContext) -> Option<&'a str> {
+    let Expr::Ident(ident) = strip_parens(target) else {
+        return None;
+    };
+
+    let name = ident.name.as_str();
+    let is_parameter = ctx
+        .function?
+        .parameters
+        .iter()
+        .any(|parameter| parameter.name.node == name);
+
+    if !is_parameter || !ctx.class?.declares_variable(name) {
+        return None;
+    }
+
+    Some(name)
 }
 
 /// Whether `a` and `b` name the same variable or member through plain names only. `me` and `self`
@@ -53,14 +84,6 @@ fn same_path(a: &Expr, b: &Expr) -> bool {
         | (Expr::Bling(_), Expr::Bling(_)) => true,
         _ => false,
     }
-}
-
-fn strip_parens(expr: &Expr) -> &Expr {
-    if let Expr::Paren(paren) = expr {
-        return strip_parens(&paren.inner);
-    }
-
-    expr
 }
 
 #[cfg(test)]
@@ -97,24 +120,55 @@ mod tests {
         }
     }
 
-    #[test]
-    fn flags_the_parameter_shadowing_a_member() {
-        let src = "class APIRequest {
-            var stopsEndpoint;
+    fn class_findings(class_body: &str) -> Vec<String> {
+        let src = format!("class APIRequest {{ {class_body} }}");
 
-            function initialize(stopsEndpoint) {
-                stopsEndpoint = stopsEndpoint;
-            }
-        }";
-
-        let messages: Vec<String> = lint_rules(src, &[RULE])
+        lint_rules(&src, &[RULE])
             .into_iter()
             .map(|finding| finding.message)
-            .collect();
+            .collect()
+    }
+
+    #[test]
+    fn suggests_setting_the_member_a_parameter_hides() {
+        for class_body in [
+            "var stopsEndpoint; function initialize(stopsEndpoint) { stopsEndpoint = stopsEndpoint; }",
+            "function initialize(stopsEndpoint) { (stopsEndpoint) = stopsEndpoint; } var stopsEndpoint;",
+        ] {
+            assert_eq!(
+                class_findings(class_body),
+                [
+                    "`stopsEndpoint` is assigned to itself, which does nothing. To set the member \
+                     `stopsEndpoint`, write `me.stopsEndpoint = stopsEndpoint`"
+                ],
+                "{class_body}"
+            );
+        }
+    }
+
+    #[test]
+    fn only_suggests_the_member_when_both_exist() {
+        for class_body in [
+            // No member with that name.
+            "function initialize(x) { x = x; }",
+            // A local, not a parameter.
+            "var x; function initialize() { var y = x; x = x; }",
+            "const x = 1; function initialize(x) { x = x; }",
+        ] {
+            assert_eq!(
+                class_findings(class_body),
+                ["`x` is assigned to itself, which does nothing"],
+                "{class_body}"
+            );
+        }
 
         assert_eq!(
-            messages,
-            ["`stopsEndpoint` is assigned to itself, which does nothing"]
+            findings("x = x;"),
+            ["`x` is assigned to itself, which does nothing"]
+        );
+        assert_eq!(
+            class_findings("var x; function initialize(x) { me.x = me.x; }"),
+            ["`me.x` is assigned to itself, which does nothing"]
         );
     }
 
