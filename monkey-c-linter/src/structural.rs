@@ -1,6 +1,9 @@
-//! Comparing expressions by what they say rather than where they are, for rules that look for
-//! repeated code like a duplicated condition or `case` label.
-use monkey_c_parser::ast::{CallArg, Expr, Type, TypeKind, UnaryOperator};
+//! Comparing code by what it says rather than where it is, for rules that look for repeated code
+//! like a duplicated condition, `case` label or branch.
+use monkey_c_parser::ast::{
+    Binding, CallArg, CaseLabel, ElseBranch, Expr, ForInit, IfStmt, Stmt, Type, TypeKind,
+    UnaryOperator, VarDecl,
+};
 
 /// Structural equality of two expressions, ignoring source spans (and other position-only fields).
 /// The derived `PartialEq` can't be used because it compares spans, which differ for two copies at
@@ -64,6 +67,120 @@ pub fn expr_eq(a: &Expr, b: &Expr) -> bool {
         (Expr::Me(_), Expr::Me(_))
         | (Expr::Self_(_), Expr::Self_(_))
         | (Expr::Bling(_), Expr::Bling(_)) => true,
+        _ => false,
+    }
+}
+
+/// Structural equality of two lists of statements, ignoring spans and comments, so two blocks
+/// written the same way at different places compare equal.
+pub fn stmts_eq(a: &[Stmt], b: &[Stmt]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).all(|(x, y)| stmt_eq(x, y))
+}
+
+fn stmt_eq(a: &Stmt, b: &Stmt) -> bool {
+    match (a, b) {
+        (Stmt::Break(_), Stmt::Break(_)) | (Stmt::Continue(_), Stmt::Continue(_)) => true,
+        (Stmt::Block(x), Stmt::Block(y)) => stmts_eq(&x.stmts, &y.stmts),
+        (Stmt::If(x), Stmt::If(y)) => if_eq(x, y),
+        (Stmt::While(x), Stmt::While(y)) => {
+            expr_eq(&x.condition.inner, &y.condition.inner)
+                && stmts_eq(&x.body.stmts, &y.body.stmts)
+        }
+        (Stmt::DoWhile(x), Stmt::DoWhile(y)) => {
+            expr_eq(&x.condition.inner, &y.condition.inner)
+                && stmts_eq(&x.body.stmts, &y.body.stmts)
+        }
+        (Stmt::For(x), Stmt::For(y)) => {
+            let (p, q) = (&x.header.inner, &y.header.inner);
+
+            let init_eq = match (&p.init, &q.init) {
+                (None, None) => true,
+                (Some(ForInit::Var(v)), Some(ForInit::Var(w))) => var_decl_eq(v, w),
+                (Some(ForInit::Expr(v)), Some(ForInit::Expr(w))) => exprs_eq(v, w),
+                _ => false,
+            };
+
+            init_eq
+                && option_eq(p.condition.as_ref(), q.condition.as_ref(), expr_eq)
+                && option_eq(p.update.as_ref(), q.update.as_ref(), |v, w| exprs_eq(v, w))
+                && stmts_eq(&x.body.stmts, &y.body.stmts)
+        }
+        (Stmt::Return(x), Stmt::Return(y)) => {
+            option_eq(x.value.as_ref(), y.value.as_ref(), expr_eq)
+        }
+        (Stmt::Switch(x), Stmt::Switch(y)) => {
+            expr_eq(&x.discriminant.inner, &y.discriminant.inner)
+                && x.cases.len() == y.cases.len()
+                && x.cases
+                    .iter()
+                    .zip(&y.cases)
+                    .all(|(p, q)| case_label_eq(&p.label, &q.label) && stmts_eq(&p.stmts, &q.stmts))
+        }
+        (Stmt::Try(x), Stmt::Try(y)) => {
+            stmts_eq(&x.body.stmts, &y.body.stmts)
+                && x.catches.len() == y.catches.len()
+                && x.catches.iter().zip(&y.catches).all(|(p, q)| {
+                    p.binding == q.binding
+                        && option_eq(p.type_filter.as_ref(), q.type_filter.as_ref(), type_eq)
+                        && stmts_eq(&p.body.stmts, &q.body.stmts)
+                })
+                && option_eq(x.finally.as_ref(), y.finally.as_ref(), |p, q| {
+                    stmts_eq(&p.stmts, &q.stmts)
+                })
+        }
+        (Stmt::Throw(x), Stmt::Throw(y)) => expr_eq(&x.value, &y.value),
+        (Stmt::Var(x), Stmt::Var(y)) => var_decl_eq(x, y),
+        (Stmt::Expr(x), Stmt::Expr(y)) => expr_eq(&x.expr, &y.expr),
+        _ => false,
+    }
+}
+
+fn if_eq(a: &IfStmt, b: &IfStmt) -> bool {
+    let else_eq = match (&a.else_branch, &b.else_branch) {
+        (None, None) => true,
+        (Some(ElseBranch::Block(x)), Some(ElseBranch::Block(y))) => stmts_eq(&x.stmts, &y.stmts),
+        (Some(ElseBranch::If(x)), Some(ElseBranch::If(y))) => if_eq(x, y),
+        _ => false,
+    };
+
+    else_eq
+        && expr_eq(&a.condition.inner, &b.condition.inner)
+        && stmts_eq(&a.then_branch.stmts, &b.then_branch.stmts)
+}
+
+fn case_label_eq(a: &CaseLabel, b: &CaseLabel) -> bool {
+    match (a, b) {
+        (CaseLabel::Value(x), CaseLabel::Value(y)) => expr_eq(x, y),
+        (CaseLabel::InstanceOf(x), CaseLabel::InstanceOf(y)) => type_eq(x, y),
+        (CaseLabel::Default, CaseLabel::Default) => true,
+        _ => false,
+    }
+}
+
+fn var_decl_eq(a: &VarDecl, b: &VarDecl) -> bool {
+    a.modifiers.visibility() == b.modifiers.visibility()
+        && a.modifiers.is_static() == b.modifiers.is_static()
+        && a.bindings.len() == b.bindings.len()
+        && a.bindings
+            .iter()
+            .zip(&b.bindings)
+            .all(|(x, y)| binding_eq(x, y))
+}
+
+fn binding_eq(a: &Binding, b: &Binding) -> bool {
+    a.name.node == b.name.node
+        && option_eq(a.type_.as_ref(), b.type_.as_ref(), type_eq)
+        && option_eq(a.initializer.as_deref(), b.initializer.as_deref(), expr_eq)
+}
+
+fn exprs_eq(a: &[Expr], b: &[Expr]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).all(|(x, y)| expr_eq(x, y))
+}
+
+fn option_eq<T: ?Sized>(a: Option<&T>, b: Option<&T>, eq: impl Fn(&T, &T) -> bool) -> bool {
+    match (a, b) {
+        (None, None) => true,
+        (Some(x), Some(y)) => eq(x, y),
         _ => false,
     }
 }

@@ -19,6 +19,7 @@ fn dispatch_expr(
     diags.extend(rules::compound_assignment::check_expr(expr, ctx));
     diags.extend(rules::bool_comparison::check_expr(expr, ctx));
     diags.extend(rules::duplicate_dict_key::check_expr(expr, ctx));
+    diags.extend(rules::if_same_then_else::check_expr(expr, ctx));
     diags.extend(rules::negated_comparison::check_expr(expr, parent, ctx));
     diags.extend(rules::string_equality::check_expr(expr, ctx));
 }
@@ -102,6 +103,7 @@ fn walk_stmt(stmt: &Stmt, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
         Stmt::Block(b) => walk_stmts(&b.stmts, ctx, diags),
         Stmt::If(s) => {
             // Only at the head of a chain, since it checks the whole chain at once.
+            diags.extend(rules::if_same_then_else::check_if(s, ctx));
             diags.extend(rules::ifs_same_cond::check_if(s, ctx));
             diags.extend(rules::redundant_else::check_if(s, ctx));
             walk_if(s, ctx, diags);
