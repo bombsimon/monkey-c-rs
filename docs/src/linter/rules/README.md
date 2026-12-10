@@ -20,6 +20,7 @@ what the code does, and only run with
 | [`ifs-same-cond`](./ifs-same-cond)                   | Two branches of an `if` chain with the same condition        | None   | On      |
 | [`invalid-directive`](./invalid-directive)           | A `rafiki:` comment that isn't a valid directive             | None   | On      |
 | [`naming-convention`](./naming-convention)           | Names that don't follow Garmin's coding conventions          | None   | On      |
+| [`negated-comparison`](./negated-comparison)         | `!(a == b)` instead of `a != b`                              | Safe   | On      |
 | [`one-class-per-file`](./one-class-per-file)         | More than one class in a file                                | None   | On      |
 | [`redundant-else`](./redundant-else)                 | An `else` after branches that all exit                       | Safe   | On      |
 | [`string-equality`](./string-equality)               | Comparing a String with `==` or `!=`                         | Unsafe | On      |

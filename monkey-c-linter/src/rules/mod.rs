@@ -7,6 +7,7 @@ pub mod duplicate_dict_key;
 pub mod ifs_same_cond;
 pub mod invalid_directive;
 pub mod naming_convention;
+pub mod negated_comparison;
 pub mod one_class_per_file;
 pub mod redundant_else;
 pub mod string_equality;
@@ -87,6 +88,12 @@ pub const ALL: &[Rule] = &[
         name: naming_convention::RULE,
         summary: "Names that don't follow Garmin's coding conventions",
         fix: FixAvailability::None,
+        enabled_by_default: true,
+    },
+    Rule {
+        name: negated_comparison::RULE,
+        summary: "`!(a == b)` instead of `a != b`",
+        fix: FixAvailability::Safe,
         enabled_by_default: true,
     },
     Rule {
