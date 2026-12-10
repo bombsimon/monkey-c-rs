@@ -22,6 +22,7 @@
     - [redundant-else](linter/rules/redundant-else/README.md)
     - [string-equality](linter/rules/string-equality/README.md)
     - [super-initializer-call](linter/rules/super-initializer-call/README.md)
+    - [unreachable-code](linter/rules/unreachable-code/README.md)
     - [unused-ignore](linter/rules/unused-ignore/README.md)
 - [Editor integration](lsp/README.md)
   - [Neovim](lsp/neovim/README.md)

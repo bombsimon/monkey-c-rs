@@ -24,5 +24,6 @@ what the code does, and only run with
 | [`redundant-else`](./redundant-else)                 | An `else` after branches that all exit                       | Safe   | On      |
 | [`string-equality`](./string-equality)               | Comparing a String with `==` or `!=`                         | Unsafe | On      |
 | [`super-initializer-call`](./super-initializer-call) | An `initialize` that doesn't call the parent's               | None   | On      |
+| [`unreachable-code`](./unreachable-code)             | Statements that can never run                                | None   | On      |
 | [`unused-ignore`](./unused-ignore)                   | A rule in a `rafiki: ignore` comment with nothing to silence | Safe   | On      |
 <!-- end rules -->

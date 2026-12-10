@@ -11,6 +11,7 @@ pub mod one_class_per_file;
 pub mod redundant_else;
 pub mod string_equality;
 pub mod super_initializer_call;
+pub mod unreachable_code;
 pub mod unused_ignore;
 
 /// A lint rule as presented to users, in `--list-rules` and in the rule documentation.
@@ -110,6 +111,12 @@ pub const ALL: &[Rule] = &[
     Rule {
         name: super_initializer_call::RULE,
         summary: "An `initialize` that doesn't call the parent's",
+        fix: FixAvailability::None,
+        enabled_by_default: true,
+    },
+    Rule {
+        name: unreachable_code::RULE,
+        summary: "Statements that can never run",
         fix: FixAvailability::None,
         enabled_by_default: true,
     },
