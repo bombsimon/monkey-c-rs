@@ -88,6 +88,7 @@ fn walk_stmt(stmt: &Stmt, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
         Stmt::If(s) => {
             // Only at the head of a chain, since it checks the whole chain at once.
             diags.extend(rules::ifs_same_cond::check_if(s, ctx));
+            diags.extend(rules::redundant_else::check_if(s, ctx));
             walk_if(s, ctx, diags);
         }
         Stmt::While(s) => {

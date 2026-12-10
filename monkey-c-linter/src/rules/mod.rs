@@ -6,6 +6,7 @@ pub mod ifs_same_cond;
 pub mod invalid_directive;
 pub mod naming_convention;
 pub mod one_class_per_file;
+pub mod redundant_else;
 pub mod string_equality;
 pub mod super_initializer_call;
 pub mod unused_ignore;
@@ -84,6 +85,12 @@ pub const ALL: &[Rule] = &[
         name: string_equality::RULE,
         summary: "Comparing a String with `==` or `!=`",
         fix: FixAvailability::Unsafe,
+        enabled_by_default: true,
+    },
+    Rule {
+        name: redundant_else::RULE,
+        summary: "An `else` after branches that all exit",
+        fix: FixAvailability::Safe,
         enabled_by_default: true,
     },
     Rule {
