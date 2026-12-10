@@ -18,6 +18,7 @@
     - [ifs-same-cond](linter/rules/ifs-same-cond/README.md)
     - [invalid-directive](linter/rules/invalid-directive/README.md)
     - [naming-convention](linter/rules/naming-convention/README.md)
+    - [negated-comparison](linter/rules/negated-comparison/README.md)
     - [one-class-per-file](linter/rules/one-class-per-file/README.md)
     - [redundant-else](linter/rules/redundant-else/README.md)
     - [string-equality](linter/rules/string-equality/README.md)

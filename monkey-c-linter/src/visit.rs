@@ -9,10 +9,17 @@ pub struct LintContext<'a> {
     pub source: &'a str,
 }
 
-fn dispatch_expr(expr: &Expr, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
+/// `parent` is the expression `expr` is a direct operand of, if any.
+fn dispatch_expr(
+    expr: &Expr,
+    parent: Option<&Expr>,
+    ctx: &LintContext,
+    diags: &mut Vec<Diagnostic>,
+) {
     diags.extend(rules::compound_assignment::check_expr(expr, ctx));
     diags.extend(rules::bool_comparison::check_expr(expr, ctx));
     diags.extend(rules::duplicate_dict_key::check_expr(expr, ctx));
+    diags.extend(rules::negated_comparison::check_expr(expr, parent, ctx));
     diags.extend(rules::string_equality::check_expr(expr, ctx));
 }
 
@@ -180,53 +187,62 @@ fn walk_if(s: &IfStmt, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
 }
 
 fn walk_expr(expr: &Expr, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
-    dispatch_expr(expr, ctx, diags);
+    walk_operand(expr, None, ctx, diags);
+}
+
+fn walk_operand(
+    expr: &Expr,
+    parent: Option<&Expr>,
+    ctx: &LintContext,
+    diags: &mut Vec<Diagnostic>,
+) {
+    dispatch_expr(expr, parent, ctx, diags);
 
     match expr {
         Expr::Binary(b) => {
-            walk_expr(&b.left, ctx, diags);
-            walk_expr(&b.right, ctx, diags);
+            walk_operand(&b.left, Some(expr), ctx, diags);
+            walk_operand(&b.right, Some(expr), ctx, diags);
         }
-        Expr::Unary(u) => walk_expr(&u.operand, ctx, diags),
+        Expr::Unary(u) => walk_operand(&u.operand, Some(expr), ctx, diags),
         Expr::Ternary(t) => {
-            walk_expr(&t.condition, ctx, diags);
-            walk_expr(&t.then_expr, ctx, diags);
-            walk_expr(&t.else_expr, ctx, diags);
+            walk_operand(&t.condition, Some(expr), ctx, diags);
+            walk_operand(&t.then_expr, Some(expr), ctx, diags);
+            walk_operand(&t.else_expr, Some(expr), ctx, diags);
         }
         Expr::Assign(a) => {
-            walk_expr(&a.target, ctx, diags);
-            walk_expr(&a.value, ctx, diags);
+            walk_operand(&a.target, Some(expr), ctx, diags);
+            walk_operand(&a.value, Some(expr), ctx, diags);
         }
         Expr::Call(c) => {
-            walk_expr(&c.callee, ctx, diags);
+            walk_operand(&c.callee, Some(expr), ctx, diags);
             for arg in &c.args {
-                walk_expr(&arg.value, ctx, diags);
+                walk_operand(&arg.value, Some(expr), ctx, diags);
             }
         }
-        Expr::Member(m) => walk_expr(&m.object, ctx, diags),
+        Expr::Member(m) => walk_operand(&m.object, Some(expr), ctx, diags),
         Expr::Index(i) => {
-            walk_expr(&i.object, ctx, diags);
-            walk_expr(&i.index, ctx, diags);
+            walk_operand(&i.object, Some(expr), ctx, diags);
+            walk_operand(&i.index, Some(expr), ctx, diags);
         }
         Expr::New(n) => {
             for arg in &n.args {
-                walk_expr(&arg.value, ctx, diags);
+                walk_operand(&arg.value, Some(expr), ctx, diags);
             }
         }
-        Expr::NewArray(n) => walk_expr(&n.size, ctx, diags),
-        Expr::TypeCast(t) => walk_expr(&t.expr, ctx, diags),
+        Expr::NewArray(n) => walk_operand(&n.size, Some(expr), ctx, diags),
+        Expr::TypeCast(t) => walk_operand(&t.expr, Some(expr), ctx, diags),
         Expr::Array(a) => {
             for entry in &a.entries {
-                walk_expr(&entry.value, ctx, diags);
+                walk_operand(&entry.value, Some(expr), ctx, diags);
             }
         }
         Expr::Dict(d) => {
             for entry in &d.entries {
-                walk_expr(&entry.key, ctx, diags);
-                walk_expr(&entry.value, ctx, diags);
+                walk_operand(&entry.key, Some(expr), ctx, diags);
+                walk_operand(&entry.value, Some(expr), ctx, diags);
             }
         }
-        Expr::Paren(p) => walk_expr(&p.inner, ctx, diags),
+        Expr::Paren(p) => walk_operand(&p.inner, Some(expr), ctx, diags),
         Expr::Lit(_) | Expr::Ident(_) | Expr::Me(_) | Expr::Self_(_) | Expr::Bling(_) => {}
     }
 }
