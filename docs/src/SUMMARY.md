@@ -14,6 +14,7 @@
     - [collapsible-if](linter/rules/collapsible-if/README.md)
     - [compound-assignment](linter/rules/compound-assignment/README.md)
     - [duplicate-case](linter/rules/duplicate-case/README.md)
+    - [duplicate-dict-key](linter/rules/duplicate-dict-key/README.md)
     - [ifs-same-cond](linter/rules/ifs-same-cond/README.md)
     - [invalid-directive](linter/rules/invalid-directive/README.md)
     - [naming-convention](linter/rules/naming-convention/README.md)

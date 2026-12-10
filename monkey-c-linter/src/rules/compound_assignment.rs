@@ -15,8 +15,9 @@
 //! A target whose receiver or index contains a call, a `new`, an assignment,
 //! or a `++` / `--` is skipped — rewriting `arr[next()] = arr[next()] + 1`
 //! to `arr[next()] += 1` would call `next()` once instead of twice.
-use monkey_c_parser::ast::{AssignOperator, BinaryOperator, Expr, LiteralValue, UnaryOperator};
+use monkey_c_parser::ast::{AssignOperator, BinaryOperator, Expr, LiteralValue};
 
+use crate::structural::is_pure;
 use crate::visit::LintContext;
 use crate::{Diagnostic, Fix};
 
@@ -83,37 +84,6 @@ fn is_pure_lvalue(expr: &Expr) -> bool {
         Expr::Index(i) => is_pure(&i.object) && is_pure(&i.index),
         Expr::Paren(p) => is_pure_lvalue(&p.inner),
         _ => false,
-    }
-}
-
-/// Is `expr` free of observable side effects (no calls, no `new`, no
-/// nested assignments, no `++` / `--`)? Used to gate whether the target
-/// of a compound-assignment rewrite can safely be evaluated once instead
-/// of twice.
-fn is_pure(expr: &Expr) -> bool {
-    match expr {
-        Expr::Ident(_) | Expr::Lit(_) | Expr::Me(_) | Expr::Self_(_) | Expr::Bling(_) => true,
-        Expr::Member(m) => is_pure(&m.object),
-        Expr::Index(i) => is_pure(&i.object) && is_pure(&i.index),
-        Expr::Paren(p) => is_pure(&p.inner),
-        Expr::Binary(b) => is_pure(&b.left) && is_pure(&b.right),
-        Expr::Unary(u) => {
-            !matches!(
-                u.operator,
-                UnaryOperator::PreInc
-                    | UnaryOperator::PreDec
-                    | UnaryOperator::PostInc
-                    | UnaryOperator::PostDec,
-            ) && is_pure(&u.operand)
-        }
-        Expr::Ternary(t) => is_pure(&t.condition) && is_pure(&t.then_expr) && is_pure(&t.else_expr),
-        Expr::TypeCast(t) => is_pure(&t.expr),
-        Expr::Call(_)
-        | Expr::New(_)
-        | Expr::NewArray(_)
-        | Expr::Assign(_)
-        | Expr::Array(_)
-        | Expr::Dict(_) => false,
     }
 }
 
