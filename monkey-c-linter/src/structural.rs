@@ -37,11 +37,7 @@ pub fn expr_eq(a: &Expr, b: &Expr) -> bool {
         (Expr::NewArray(x), Expr::NewArray(y)) => {
             x.is_byte_array == y.is_byte_array
                 && expr_eq(&x.size, &y.size)
-                && match (&x.element_type, &y.element_type) {
-                    (None, None) => true,
-                    (Some(p), Some(q)) => type_eq(p, q),
-                    _ => false,
-                }
+                && option_eq(x.element_type.as_ref(), y.element_type.as_ref(), type_eq)
         }
         (Expr::TypeCast(x), Expr::TypeCast(y)) => {
             type_eq(&x.target_type, &y.target_type) && expr_eq(&x.expr, &y.expr)
@@ -67,7 +63,27 @@ pub fn expr_eq(a: &Expr, b: &Expr) -> bool {
         (Expr::Me(_), Expr::Me(_))
         | (Expr::Self_(_), Expr::Self_(_))
         | (Expr::Bling(_), Expr::Bling(_)) => true,
-        _ => false,
+        (
+            Expr::Binary(_)
+            | Expr::Unary(_)
+            | Expr::Ternary(_)
+            | Expr::Assign(_)
+            | Expr::Call(_)
+            | Expr::Member(_)
+            | Expr::Index(_)
+            | Expr::New(_)
+            | Expr::NewArray(_)
+            | Expr::TypeCast(_)
+            | Expr::Array(_)
+            | Expr::Dict(_)
+            | Expr::Lit(_)
+            | Expr::Ident(_)
+            | Expr::Paren(_)
+            | Expr::Me(_)
+            | Expr::Self_(_)
+            | Expr::Bling(_),
+            _,
+        ) => false,
     }
 }
 
@@ -97,7 +113,7 @@ fn stmt_eq(a: &Stmt, b: &Stmt) -> bool {
                 (None, None) => true,
                 (Some(ForInit::Var(v)), Some(ForInit::Var(w))) => var_decl_eq(v, w),
                 (Some(ForInit::Expr(v)), Some(ForInit::Expr(w))) => exprs_eq(v, w),
-                _ => false,
+                (Some(ForInit::Var(_) | ForInit::Expr(_)) | None, _) => false,
             };
 
             init_eq
@@ -131,7 +147,22 @@ fn stmt_eq(a: &Stmt, b: &Stmt) -> bool {
         (Stmt::Throw(x), Stmt::Throw(y)) => expr_eq(&x.value, &y.value),
         (Stmt::Var(x), Stmt::Var(y)) => var_decl_eq(x, y),
         (Stmt::Expr(x), Stmt::Expr(y)) => expr_eq(&x.expr, &y.expr),
-        _ => false,
+        (
+            Stmt::Break(_)
+            | Stmt::Continue(_)
+            | Stmt::Block(_)
+            | Stmt::If(_)
+            | Stmt::While(_)
+            | Stmt::DoWhile(_)
+            | Stmt::For(_)
+            | Stmt::Return(_)
+            | Stmt::Switch(_)
+            | Stmt::Try(_)
+            | Stmt::Throw(_)
+            | Stmt::Var(_)
+            | Stmt::Expr(_),
+            _,
+        ) => false,
     }
 }
 
@@ -140,7 +171,7 @@ fn if_eq(a: &IfStmt, b: &IfStmt) -> bool {
         (None, None) => true,
         (Some(ElseBranch::Block(x)), Some(ElseBranch::Block(y))) => stmts_eq(&x.stmts, &y.stmts),
         (Some(ElseBranch::If(x)), Some(ElseBranch::If(y))) => if_eq(x, y),
-        _ => false,
+        (Some(ElseBranch::Block(_) | ElseBranch::If(_)) | None, _) => false,
     };
 
     else_eq
@@ -153,7 +184,7 @@ fn case_label_eq(a: &CaseLabel, b: &CaseLabel) -> bool {
         (CaseLabel::Value(x), CaseLabel::Value(y)) => expr_eq(x, y),
         (CaseLabel::InstanceOf(x), CaseLabel::InstanceOf(y)) => type_eq(x, y),
         (CaseLabel::Default, CaseLabel::Default) => true,
-        _ => false,
+        (CaseLabel::Value(_) | CaseLabel::InstanceOf(_) | CaseLabel::Default, _) => false,
     }
 }
 
@@ -181,7 +212,7 @@ fn option_eq<T: ?Sized>(a: Option<&T>, b: Option<&T>, eq: impl Fn(&T, &T) -> boo
     match (a, b) {
         (None, None) => true,
         (Some(x), Some(y)) => eq(x, y),
-        _ => false,
+        (Some(_), None) | (None, Some(_)) => false,
     }
 }
 
@@ -220,7 +251,8 @@ fn type_kind_eq(a: &TypeKind, b: &TypeKind) -> bool {
         // `Dict` / `Interface` / `Method` carry richer payloads (members, parameters) that are
         // vanishingly rare as cast targets inside a condition. Treat them as not-equal so the lint
         // never warns on a pair it can't cheaply prove identical.
-        _ => false,
+        (TypeKind::Dict { .. } | TypeKind::Interface { .. } | TypeKind::Method { .. }, _) => false,
+        (TypeKind::Named { .. } | TypeKind::Tuple { .. } | TypeKind::Group(_), _) => false,
     }
 }
 
