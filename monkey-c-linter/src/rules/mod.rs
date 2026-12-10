@@ -2,6 +2,7 @@
 pub mod bool_comparison;
 pub mod collapsible_if;
 pub mod compound_assignment;
+pub mod duplicate_case;
 pub mod ifs_same_cond;
 pub mod invalid_directive;
 pub mod naming_convention;
@@ -58,6 +59,12 @@ pub const ALL: &[Rule] = &[
         enabled_by_default: true,
     },
     Rule {
+        name: duplicate_case::RULE,
+        summary: "A `case` label repeated in the same `switch`",
+        fix: FixAvailability::None,
+        enabled_by_default: true,
+    },
+    Rule {
         name: ifs_same_cond::RULE,
         summary: "Two branches of an `if` chain with the same condition",
         fix: FixAvailability::None,
@@ -82,15 +89,15 @@ pub const ALL: &[Rule] = &[
         enabled_by_default: true,
     },
     Rule {
-        name: string_equality::RULE,
-        summary: "Comparing a String with `==` or `!=`",
-        fix: FixAvailability::Unsafe,
-        enabled_by_default: true,
-    },
-    Rule {
         name: redundant_else::RULE,
         summary: "An `else` after branches that all exit",
         fix: FixAvailability::Safe,
+        enabled_by_default: true,
+    },
+    Rule {
+        name: string_equality::RULE,
+        summary: "Comparing a String with `==` or `!=`",
+        fix: FixAvailability::Unsafe,
         enabled_by_default: true,
     },
     Rule {
