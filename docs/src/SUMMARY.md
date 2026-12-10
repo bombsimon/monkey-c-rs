@@ -21,6 +21,7 @@
     - [negated-comparison](linter/rules/negated-comparison/README.md)
     - [one-class-per-file](linter/rules/one-class-per-file/README.md)
     - [redundant-else](linter/rules/redundant-else/README.md)
+    - [self-assignment](linter/rules/self-assignment/README.md)
     - [string-equality](linter/rules/string-equality/README.md)
     - [super-initializer-call](linter/rules/super-initializer-call/README.md)
     - [unreachable-code](linter/rules/unreachable-code/README.md)

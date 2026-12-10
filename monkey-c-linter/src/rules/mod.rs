@@ -10,6 +10,7 @@ pub mod naming_convention;
 pub mod negated_comparison;
 pub mod one_class_per_file;
 pub mod redundant_else;
+pub mod self_assignment;
 pub mod string_equality;
 pub mod super_initializer_call;
 pub mod unreachable_code;
@@ -107,6 +108,12 @@ pub const ALL: &[Rule] = &[
         name: redundant_else::RULE,
         summary: "An `else` after branches that all exit",
         fix: FixAvailability::Safe,
+        enabled_by_default: true,
+    },
+    Rule {
+        name: self_assignment::RULE,
+        summary: "Assigning a variable to itself",
+        fix: FixAvailability::None,
         enabled_by_default: true,
     },
     Rule {

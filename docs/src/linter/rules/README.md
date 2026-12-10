@@ -23,6 +23,7 @@ what the code does, and only run with
 | [`negated-comparison`](./negated-comparison)         | `!(a == b)` instead of `a != b`                              | Safe   | On      |
 | [`one-class-per-file`](./one-class-per-file)         | More than one class in a file                                | None   | On      |
 | [`redundant-else`](./redundant-else)                 | An `else` after branches that all exit                       | Safe   | On      |
+| [`self-assignment`](./self-assignment)               | Assigning a variable to itself                               | None   | On      |
 | [`string-equality`](./string-equality)               | Comparing a String with `==` or `!=`                         | Unsafe | On      |
 | [`super-initializer-call`](./super-initializer-call) | An `initialize` that doesn't call the parent's               | None   | On      |
 | [`unreachable-code`](./unreachable-code)             | Statements that can never run                                | None   | On      |
