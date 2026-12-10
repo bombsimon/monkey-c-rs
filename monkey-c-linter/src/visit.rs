@@ -12,6 +12,7 @@ pub struct LintContext<'a> {
 fn dispatch_expr(expr: &Expr, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
     diags.extend(rules::compound_assignment::check_expr(expr, ctx));
     diags.extend(rules::bool_comparison::check_expr(expr, ctx));
+    diags.extend(rules::string_equality::check_expr(expr, ctx));
 }
 
 /// Called once with the file's top-level declarations, for rules about the whole file.

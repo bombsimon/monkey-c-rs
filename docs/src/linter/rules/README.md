@@ -19,6 +19,7 @@ what the code does, and only run with
 | [`invalid-directive`](./invalid-directive)           | A `rafiki:` comment that isn't a valid directive             | None   | On      |
 | [`naming-convention`](./naming-convention)           | Names that don't follow Garmin's coding conventions          | None   | On      |
 | [`one-class-per-file`](./one-class-per-file)         | More than one class in a file                                | None   | On      |
+| [`string-equality`](./string-equality)               | Comparing a String with `==` or `!=`                         | Unsafe | On      |
 | [`super-initializer-call`](./super-initializer-call) | An `initialize` that doesn't call the parent's               | None   | On      |
 | [`unused-ignore`](./unused-ignore)                   | A rule in a `rafiki: ignore` comment with nothing to silence | Safe   | On      |
 <!-- end rules -->

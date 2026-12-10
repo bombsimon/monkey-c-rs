@@ -6,6 +6,7 @@ pub mod ifs_same_cond;
 pub mod invalid_directive;
 pub mod naming_convention;
 pub mod one_class_per_file;
+pub mod string_equality;
 pub mod super_initializer_call;
 pub mod unused_ignore;
 
@@ -77,6 +78,12 @@ pub const ALL: &[Rule] = &[
         name: one_class_per_file::RULE,
         summary: "More than one class in a file",
         fix: FixAvailability::None,
+        enabled_by_default: true,
+    },
+    Rule {
+        name: string_equality::RULE,
+        summary: "Comparing a String with `==` or `!=`",
+        fix: FixAvailability::Unsafe,
         enabled_by_default: true,
     },
     Rule {
