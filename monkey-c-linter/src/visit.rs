@@ -26,6 +26,11 @@ fn dispatch_ast(ast: &Ast, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
     diags.extend(rules::naming_convention::check_ast(ast, ctx));
 }
 
+/// Called once for every list of statements, like a block or a `case` arm.
+fn dispatch_stmts(stmts: &[Stmt], ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
+    diags.extend(rules::unreachable_code::check_stmts(stmts, ctx));
+}
+
 fn dispatch_stmt(stmt: &Stmt, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
     diags.extend(rules::naming_convention::check_stmt(stmt, ctx));
 }
@@ -68,6 +73,8 @@ pub fn walk(ast: &Ast, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
 }
 
 fn walk_stmts(stmts: &[Stmt], ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
+    dispatch_stmts(stmts, ctx, diags);
+
     for stmt in stmts {
         walk_stmt(stmt, ctx, diags);
     }

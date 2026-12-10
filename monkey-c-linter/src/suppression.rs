@@ -923,7 +923,7 @@ class Foo {
     fn own_line_comment_covers_a_nested_statement() {
         let src = r#"
 function f() {
-    while (true) {
+    while (running) {
         // rafiki: ignore[compound-assignment]
         a = a + 1;
     }
