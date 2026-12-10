@@ -17,8 +17,8 @@ next to each other.
 
 - Different spellings of the same value, like `case 1:` and `case ONE:`, or
   `case KEY_UP:` and `case Ui.KEY_UP:`, since constants aren't resolved.
-- Labels with a function call or `new`, since those can give a different result
-  each time.
+- Labels with a function call, `new`, an assignment or `++` / `--`, since
+  those can give a different result each time.
 - The same label in two different `switch` statements, including one nested in
   the other.
 
