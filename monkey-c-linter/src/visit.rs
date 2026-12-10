@@ -124,6 +124,7 @@ fn walk_stmt(stmt: &Stmt, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
             walk_stmts(&s.body.stmts, ctx, diags);
         }
         Stmt::Switch(s) => {
+            diags.extend(rules::duplicate_case::check_switch(s, ctx));
             walk_expr(&s.discriminant.inner, ctx, diags);
             for case in &s.cases {
                 if let CaseLabel::Value(e) = &case.label {
