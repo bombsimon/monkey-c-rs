@@ -17,6 +17,7 @@
     - [invalid-directive](linter/rules/invalid-directive/README.md)
     - [naming-convention](linter/rules/naming-convention/README.md)
     - [one-class-per-file](linter/rules/one-class-per-file/README.md)
+    - [string-equality](linter/rules/string-equality/README.md)
     - [super-initializer-call](linter/rules/super-initializer-call/README.md)
     - [unused-ignore](linter/rules/unused-ignore/README.md)
 - [Editor integration](lsp/README.md)
