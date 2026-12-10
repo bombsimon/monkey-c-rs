@@ -13,12 +13,12 @@
 //!
 //! Only the first matching `case` runs, so the repeat is unreachable and usually a copy-paste
 //! mistake. Labels are compared structurally, so `case 1:` and `case ONE:` are different since
-//! constants aren't resolved. Labels with a call or `new` are skipped, as they may not give the
-//! same value twice.
+//! constants aren't resolved. Labels that aren't pure, like a call or `i++`, are skipped, as they
+//! may not give the same value twice.
 use monkey_c_parser::ast::{CaseLabel, SwitchCase, SwitchStmt};
 
 use crate::Diagnostic;
-use crate::structural::{contains_call, expr_eq, type_eq};
+use crate::structural::{expr_eq, is_pure, type_eq};
 use crate::visit::LintContext;
 
 pub const RULE: &str = "duplicate-case";
@@ -59,7 +59,7 @@ fn diagnostic(case: &SwitchCase, ctx: &LintContext) -> Diagnostic {
 
 fn is_comparable(label: &CaseLabel) -> bool {
     match label {
-        CaseLabel::Value(expr) => !contains_call(expr),
+        CaseLabel::Value(expr) => is_pure(expr),
         CaseLabel::InstanceOf(_) => true,
         // More than one `default` is a compile error, not something this rule should report.
         CaseLabel::Default => false,
@@ -122,6 +122,8 @@ mod tests {
             "case instanceof Number: a(); case instanceof Float: b();",
             "case KEY_UP: a(); case Ui.KEY_UP: b();",
             "case foo(): a(); case foo(): b();",
+            "case i++: a(); case i++: b();",
+            "case i += 1: a(); case i += 1: b();",
             "case 1: a(); default: b();",
         ] {
             assert!(findings(cases).is_empty(), "{cases}");

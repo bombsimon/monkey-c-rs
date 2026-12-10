@@ -107,33 +107,6 @@ fn type_kind_eq(a: &TypeKind, b: &TypeKind) -> bool {
     }
 }
 
-/// Whether `expr` contains a function call or `new` anywhere in its subtree —
-/// either of which can carry side effects.
-pub fn contains_call(expr: &Expr) -> bool {
-    match expr {
-        Expr::Call(_) | Expr::New(_) => true,
-        Expr::Unary(u) => contains_call(&u.operand),
-        Expr::Binary(b) => contains_call(&b.left) || contains_call(&b.right),
-        Expr::Ternary(t) => {
-            contains_call(&t.condition)
-                || contains_call(&t.then_expr)
-                || contains_call(&t.else_expr)
-        }
-        Expr::Assign(a) => contains_call(&a.target) || contains_call(&a.value),
-        Expr::Member(m) => contains_call(&m.object),
-        Expr::Index(i) => contains_call(&i.object) || contains_call(&i.index),
-        Expr::NewArray(n) => contains_call(&n.size),
-        Expr::TypeCast(t) => contains_call(&t.expr),
-        Expr::Array(a) => a.entries.iter().any(|e| contains_call(&e.value)),
-        Expr::Dict(d) => d
-            .entries
-            .iter()
-            .any(|e| contains_call(&e.key) || contains_call(&e.value)),
-        Expr::Paren(p) => contains_call(&p.inner),
-        Expr::Lit(_) | Expr::Ident(_) | Expr::Me(_) | Expr::Self_(_) | Expr::Bling(_) => false,
-    }
-}
-
 /// Whether evaluating `expr` twice gives the same value without changing anything, so no call,
 /// `new`, assignment or `++` / `--`. Array and dictionary literals build a new object each time, so
 /// they're not pure either.

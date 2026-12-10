@@ -16,8 +16,8 @@ They don't have to be next to each other.
 ## What it leaves alone
 
 - Separate `if` statements with the same condition, since both can run.
-- Conditions with a function call or `new`, since those can give a different
-  result each time.
+- Conditions with a function call, `new`, an assignment or `++` / `--`, since
+  those can give a different result each time.
 
 ## Example
 

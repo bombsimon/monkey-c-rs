@@ -12,12 +12,12 @@
 //! the earlier one already matched.
 //!
 //! Conditions are compared structurally, so formatting differences don't hide a duplicate — `a ==
-//! b` matches `a==b`. Conditions containing a call (`foo()`) or a `new` are ignored: a call may
-//! have side effects, so two structurally-identical calls need not evaluate to the same value.
+//! b` matches `a==b`. Conditions that aren't pure, like a call or `i++`, are ignored since two
+//! structurally identical copies need not evaluate to the same value.
 use monkey_c_parser::ast::{ElseBranch, Expr, IfStmt};
 
 use crate::Diagnostic;
-use crate::structural::{contains_call, expr_eq};
+use crate::structural::{expr_eq, is_pure};
 use crate::visit::LintContext;
 
 pub const RULE: &str = "ifs-same-cond";
@@ -30,9 +30,9 @@ pub fn check_if(head: &IfStmt, _ctx: &LintContext) -> Vec<Diagnostic> {
     loop {
         let condition = &current.condition.inner;
 
-        // A call/`new` may have side effects, so a structural match does not imply the same value —
-        // skip those conditions entirely.
-        if !contains_call(condition) {
+        // A condition with side effects can give a different value each time, so a structural
+        // match doesn't imply the same value.
+        if is_pure(condition) {
             if seen.iter().any(|earlier| expr_eq(earlier, condition)) {
                 diags.push(Diagnostic {
                     rule: RULE,
@@ -89,10 +89,13 @@ mod tests {
             "if (a == b) { x(); } else if (a == c) { y(); }",
             "if (x as Boolean) { a(); } else if (x as Number) { b(); }",
             "if (a == b) { x(); }",
-            // A call or `new` may give a different result the second time.
+            // Side effects may give a different result the second time.
             "if (foo()) { x(); } else if (foo()) { y(); }",
             "if (a && foo()) { x(); } else if (a && foo()) { y(); }",
             "if (new Foo()) { x(); } else if (new Foo()) { y(); }",
+            "if (i++ > 0) { x(); } else if (i++ > 0) { y(); }",
+            "if (--i > 0) { x(); } else if (--i > 0) { y(); }",
+            "if ((i = next) > 0) { x(); } else if ((i = next) > 0) { y(); }",
             // Separate `if`s aren't a chain, since the first can fall through to the second.
             "if (a) { x(); } if (a) { y(); }",
         ] {
