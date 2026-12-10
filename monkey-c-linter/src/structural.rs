@@ -1,6 +1,6 @@
 //! Comparing expressions by what they say rather than where they are, for rules that look for
 //! repeated code like a duplicated condition or `case` label.
-use monkey_c_parser::ast::{CallArg, Expr, Type, TypeKind};
+use monkey_c_parser::ast::{CallArg, Expr, Type, TypeKind, UnaryOperator};
 
 /// Structural equality of two expressions, ignoring source spans (and other position-only fields).
 /// The derived `PartialEq` can't be used because it compares spans, which differ for two copies at
@@ -131,5 +131,35 @@ pub fn contains_call(expr: &Expr) -> bool {
             .any(|e| contains_call(&e.key) || contains_call(&e.value)),
         Expr::Paren(p) => contains_call(&p.inner),
         Expr::Lit(_) | Expr::Ident(_) | Expr::Me(_) | Expr::Self_(_) | Expr::Bling(_) => false,
+    }
+}
+
+/// Whether evaluating `expr` twice gives the same value without changing anything, so no call,
+/// `new`, assignment or `++` / `--`. Array and dictionary literals build a new object each time, so
+/// they're not pure either.
+pub fn is_pure(expr: &Expr) -> bool {
+    match expr {
+        Expr::Ident(_) | Expr::Lit(_) | Expr::Me(_) | Expr::Self_(_) | Expr::Bling(_) => true,
+        Expr::Member(m) => is_pure(&m.object),
+        Expr::Index(i) => is_pure(&i.object) && is_pure(&i.index),
+        Expr::Paren(p) => is_pure(&p.inner),
+        Expr::Binary(b) => is_pure(&b.left) && is_pure(&b.right),
+        Expr::Unary(u) => {
+            !matches!(
+                u.operator,
+                UnaryOperator::PreInc
+                    | UnaryOperator::PreDec
+                    | UnaryOperator::PostInc
+                    | UnaryOperator::PostDec,
+            ) && is_pure(&u.operand)
+        }
+        Expr::Ternary(t) => is_pure(&t.condition) && is_pure(&t.then_expr) && is_pure(&t.else_expr),
+        Expr::TypeCast(t) => is_pure(&t.expr),
+        Expr::Call(_)
+        | Expr::New(_)
+        | Expr::NewArray(_)
+        | Expr::Assign(_)
+        | Expr::Array(_)
+        | Expr::Dict(_) => false,
     }
 }

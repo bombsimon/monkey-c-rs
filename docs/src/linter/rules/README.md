@@ -16,6 +16,7 @@ what the code does, and only run with
 | [`collapsible-if`](./collapsible-if)                 | An `if` that only contains another `if`                      | Safe   | On      |
 | [`compound-assignment`](./compound-assignment)       | `x = x + n` instead of `x += n`                              | Safe   | On      |
 | [`duplicate-case`](./duplicate-case)                 | A `case` label repeated in the same `switch`                 | None   | On      |
+| [`duplicate-dict-key`](./duplicate-dict-key)         | A key repeated in the same dictionary literal                | None   | On      |
 | [`ifs-same-cond`](./ifs-same-cond)                   | Two branches of an `if` chain with the same condition        | None   | On      |
 | [`invalid-directive`](./invalid-directive)           | A `rafiki:` comment that isn't a valid directive             | None   | On      |
 | [`naming-convention`](./naming-convention)           | Names that don't follow Garmin's coding conventions          | None   | On      |
