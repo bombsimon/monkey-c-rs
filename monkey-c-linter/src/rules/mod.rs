@@ -4,6 +4,7 @@ pub mod collapsible_if;
 pub mod compound_assignment;
 pub mod duplicate_case;
 pub mod duplicate_dict_key;
+pub mod if_same_then_else;
 pub mod ifs_same_cond;
 pub mod invalid_directive;
 pub mod naming_convention;
@@ -70,6 +71,12 @@ pub const ALL: &[Rule] = &[
     Rule {
         name: duplicate_dict_key::RULE,
         summary: "A key repeated in the same dictionary literal",
+        fix: FixAvailability::None,
+        enabled_by_default: true,
+    },
+    Rule {
+        name: if_same_then_else::RULE,
+        summary: "An `if`/`else` or ternary whose branches are the same",
         fix: FixAvailability::None,
         enabled_by_default: true,
     },
