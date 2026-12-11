@@ -81,7 +81,7 @@ fn bool_literal(expr: &Expr) -> Option<bool> {
 /// operand that is itself one of those needs parentheses to keep its original
 /// grouping once negated. Anything already atomic — an identifier, call, member
 /// access, an existing parenthesised group — does not.
-fn needs_parens_under_not(expr: &Expr) -> bool {
+pub(crate) fn needs_parens_under_not(expr: &Expr) -> bool {
     matches!(
         expr,
         Expr::Binary(_) | Expr::Ternary(_) | Expr::Assign(_) | Expr::TypeCast(_)

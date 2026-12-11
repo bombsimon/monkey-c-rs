@@ -22,6 +22,7 @@ what the code does, and only run with
 | [`invalid-directive`](./invalid-directive)             | A `rafiki:` comment that isn't a valid directive             | None   | On      |
 | [`local-shadows-member`](./local-shadows-member)       | A local with the same name as a member that's never set      | None   | On      |
 | [`naming-convention`](./naming-convention)             | Names that don't follow Garmin's coding conventions          | None   | On      |
+| [`needless-bool`](./needless-bool)                     | Returning `true` or `false` from a condition                 | Unsafe | On      |
 | [`negated-comparison`](./negated-comparison)           | `!(a == b)` instead of `a != b`                              | Safe   | On      |
 | [`one-class-per-file`](./one-class-per-file)           | More than one class in a file                                | None   | On      |
 | [`redundant-else`](./redundant-else)                   | An `else` after branches that all exit                       | Safe   | On      |

@@ -9,6 +9,7 @@ pub mod ifs_same_cond;
 pub mod invalid_directive;
 pub mod local_shadows_member;
 pub mod naming_convention;
+pub mod needless_bool;
 pub mod negated_comparison;
 pub mod one_class_per_file;
 pub mod redundant_else;
@@ -105,6 +106,12 @@ pub const ALL: &[Rule] = &[
         name: naming_convention::RULE,
         summary: "Names that don't follow Garmin's coding conventions",
         fix: FixAvailability::None,
+        enabled_by_default: true,
+    },
+    Rule {
+        name: needless_bool::RULE,
+        summary: "Returning `true` or `false` from a condition",
+        fix: FixAvailability::Unsafe,
         enabled_by_default: true,
     },
     Rule {
