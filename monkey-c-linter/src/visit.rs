@@ -1,12 +1,18 @@
 //! A single walk over the AST that calls every rule at the nodes it checks. Adding a rule means
 //! calling its `check_*` function from the matching `dispatch_*` here.
-use monkey_c_parser::ast::{Ast, Binding, CaseLabel, ElseBranch, Expr, ForInit, IfStmt, Stmt};
+use monkey_c_parser::ast::{
+    Ast, Binding, CaseLabel, ElseBranch, Expr, ForInit, FunctionDecl, IfStmt, Stmt,
+};
 
+use crate::class_members::ClassMembers;
 use crate::{Diagnostic, rules};
 
-/// What rules can read besides the node they check, such as the source text to build fixes from.
+/// What rules can read besides the node they check, such as the source text to build fixes from
+/// and the class and function the node is in.
 pub struct LintContext<'a> {
     pub source: &'a str,
+    pub(crate) class: Option<&'a ClassMembers<'a>>,
+    pub(crate) function: Option<&'a FunctionDecl>,
 }
 
 /// `parent` is the expression `expr` is a direct operand of, if any.
@@ -33,6 +39,7 @@ fn dispatch_document(nodes: &[Ast], ctx: &LintContext, diags: &mut Vec<Diagnosti
 fn dispatch_ast(ast: &Ast, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
     diags.extend(rules::super_initializer_call::check_ast(ast, ctx));
     diags.extend(rules::naming_convention::check_ast(ast, ctx));
+    diags.extend(rules::local_shadows_member::check_ast(ast, ctx));
 }
 
 /// Called once for every list of statements, like a block or a `case` arm.
@@ -61,13 +68,26 @@ pub fn walk(ast: &Ast, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
             }
         }
         Ast::Class(decl) => {
+            let members = ClassMembers::collect(decl);
+            let class_ctx = LintContext {
+                source: ctx.source,
+                class: Some(&members),
+                function: None,
+            };
+
             for node in &decl.body {
-                walk(node, ctx, diags);
+                walk(node, &class_ctx, diags);
             }
         }
         Ast::Function(decl) => {
+            let function_ctx = LintContext {
+                source: ctx.source,
+                class: ctx.class,
+                function: Some(decl),
+            };
+
             if let Some(body) = &decl.body {
-                walk_stmts(&body.stmts, ctx, diags);
+                walk_stmts(&body.stmts, &function_ctx, diags);
             }
         }
         Ast::Variable(decl) => walk_bindings(&decl.bindings, ctx, diags),

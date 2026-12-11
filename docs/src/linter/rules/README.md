@@ -20,6 +20,7 @@ what the code does, and only run with
 | [`if-same-then-else`](./if-same-then-else)           | An `if`/`else` or ternary whose branches are the same        | None   | On      |
 | [`ifs-same-cond`](./ifs-same-cond)                   | Two branches of an `if` chain with the same condition        | None   | On      |
 | [`invalid-directive`](./invalid-directive)           | A `rafiki:` comment that isn't a valid directive             | None   | On      |
+| [`local-shadows-member`](./local-shadows-member)     | A local with the same name as a member that's never set      | None   | On      |
 | [`naming-convention`](./naming-convention)           | Names that don't follow Garmin's coding conventions          | None   | On      |
 | [`negated-comparison`](./negated-comparison)         | `!(a == b)` instead of `a != b`                              | Safe   | On      |
 | [`one-class-per-file`](./one-class-per-file)         | More than one class in a file                                | None   | On      |

@@ -17,6 +17,10 @@ member path, like `x = x;`, `me.x = me.x;` or `a.b = a.b;`. Parentheses don't
 matter, so `x = (x);` is flagged too, and `me` and `self` count as the same,
 since both refer to the current instance.
 
+When the name is a parameter and the class declares a member with the same
+name, the message suggests `me.x = x`. Members inherited from a parent class
+can't be seen, so those get the plain message.
+
 ## What it leaves alone
 
 - `me.x = x;` and `self.x = x;`, the correct way to set a member from a

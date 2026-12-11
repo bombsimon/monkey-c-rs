@@ -7,6 +7,7 @@ pub mod duplicate_dict_key;
 pub mod if_same_then_else;
 pub mod ifs_same_cond;
 pub mod invalid_directive;
+pub mod local_shadows_member;
 pub mod naming_convention;
 pub mod negated_comparison;
 pub mod one_class_per_file;
@@ -90,6 +91,12 @@ pub const ALL: &[Rule] = &[
     Rule {
         name: invalid_directive::RULE,
         summary: "A `rafiki:` comment that isn't a valid directive",
+        fix: FixAvailability::None,
+        enabled_by_default: true,
+    },
+    Rule {
+        name: local_shadows_member::RULE,
+        summary: "A local with the same name as a member that's never set",
         fix: FixAvailability::None,
         enabled_by_default: true,
     },
