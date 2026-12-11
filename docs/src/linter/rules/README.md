@@ -9,25 +9,26 @@ what the code does, and only run with
 [`--unsafe-fixes`](../../linter#unsafe-fixes).
 
 <!-- begin rules -->
-| Rule                                                 | Flags                                                        | Fix    | Default |
-| ---------------------------------------------------- | ------------------------------------------------------------ | ------ | ------- |
-| [`bool-comparison`](./bool-comparison)               | Comparing with `true` or `false`                             | Unsafe | On      |
-| [`collapsible-else-if`](./collapsible-else-if)       | An `else` block that only contains an `if`                   | Safe   | On      |
-| [`collapsible-if`](./collapsible-if)                 | An `if` that only contains another `if`                      | Safe   | On      |
-| [`compound-assignment`](./compound-assignment)       | `x = x + n` instead of `x += n`                              | Safe   | On      |
-| [`duplicate-case`](./duplicate-case)                 | A `case` label repeated in the same `switch`                 | None   | On      |
-| [`duplicate-dict-key`](./duplicate-dict-key)         | A key repeated in the same dictionary literal                | None   | On      |
-| [`if-same-then-else`](./if-same-then-else)           | An `if`/`else` or ternary whose branches are the same        | None   | On      |
-| [`ifs-same-cond`](./ifs-same-cond)                   | Two branches of an `if` chain with the same condition        | None   | On      |
-| [`invalid-directive`](./invalid-directive)           | A `rafiki:` comment that isn't a valid directive             | None   | On      |
-| [`local-shadows-member`](./local-shadows-member)     | A local with the same name as a member that's never set      | None   | On      |
-| [`naming-convention`](./naming-convention)           | Names that don't follow Garmin's coding conventions          | None   | On      |
-| [`negated-comparison`](./negated-comparison)         | `!(a == b)` instead of `a != b`                              | Safe   | On      |
-| [`one-class-per-file`](./one-class-per-file)         | More than one class in a file                                | None   | On      |
-| [`redundant-else`](./redundant-else)                 | An `else` after branches that all exit                       | Safe   | On      |
-| [`self-assignment`](./self-assignment)               | Assigning a variable to itself                               | None   | On      |
-| [`string-equality`](./string-equality)               | Comparing a String with `==` or `!=`                         | Unsafe | On      |
-| [`super-initializer-call`](./super-initializer-call) | An `initialize` that doesn't call the parent's               | None   | On      |
-| [`unreachable-code`](./unreachable-code)             | Statements that can never run                                | None   | On      |
-| [`unused-ignore`](./unused-ignore)                   | A rule in a `rafiki: ignore` comment with nothing to silence | Safe   | On      |
+| Rule                                                   | Flags                                                        | Fix    | Default |
+| ------------------------------------------------------ | ------------------------------------------------------------ | ------ | ------- |
+| [`bool-comparison`](./bool-comparison)                 | Comparing with `true` or `false`                             | Unsafe | On      |
+| [`collapsible-else-if`](./collapsible-else-if)         | An `else` block that only contains an `if`                   | Safe   | On      |
+| [`collapsible-if`](./collapsible-if)                   | An `if` that only contains another `if`                      | Safe   | On      |
+| [`compound-assignment`](./compound-assignment)         | `x = x + n` instead of `x += n`                              | Safe   | On      |
+| [`duplicate-case`](./duplicate-case)                   | A `case` label repeated in the same `switch`                 | None   | On      |
+| [`duplicate-dict-key`](./duplicate-dict-key)           | A key repeated in the same dictionary literal                | None   | On      |
+| [`if-same-then-else`](./if-same-then-else)             | An `if`/`else` or ternary whose branches are the same        | None   | On      |
+| [`ifs-same-cond`](./ifs-same-cond)                     | Two branches of an `if` chain with the same condition        | None   | On      |
+| [`invalid-directive`](./invalid-directive)             | A `rafiki:` comment that isn't a valid directive             | None   | On      |
+| [`local-shadows-member`](./local-shadows-member)       | A local with the same name as a member that's never set      | None   | On      |
+| [`naming-convention`](./naming-convention)             | Names that don't follow Garmin's coding conventions          | None   | On      |
+| [`negated-comparison`](./negated-comparison)           | `!(a == b)` instead of `a != b`                              | Safe   | On      |
+| [`one-class-per-file`](./one-class-per-file)           | More than one class in a file                                | None   | On      |
+| [`redundant-else`](./redundant-else)                   | An `else` after branches that all exit                       | Safe   | On      |
+| [`self-assignment`](./self-assignment)                 | Assigning a variable to itself                               | None   | On      |
+| [`string-equality`](./string-equality)                 | Comparing a String with `==` or `!=`                         | Unsafe | On      |
+| [`super-initializer-call`](./super-initializer-call)   | An `initialize` that doesn't call the parent's               | None   | On      |
+| [`unreachable-code`](./unreachable-code)               | Statements that can never run                                | None   | On      |
+| [`unused-ignore`](./unused-ignore)                     | A rule in a `rafiki: ignore` comment with nothing to silence | Safe   | On      |
+| [`unused-private-function`](./unused-private-function) | A `private` function that's never used in its class          | None   | On      |
 <!-- end rules -->

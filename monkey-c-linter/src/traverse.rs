@@ -96,6 +96,11 @@ fn if_chain<'a>(if_stmt: &'a IfStmt, visit: &mut impl FnMut(Node<'a>)) {
     }
 }
 
+/// Calls `visit` for `expr` and every expression nested in it.
+pub fn expr<'a>(expr: &'a Expr, visit: &mut impl FnMut(Node<'a>)) {
+    expression(expr, visit);
+}
+
 fn var_decl<'a>(decl: &'a VarDecl, visit: &mut impl FnMut(Node<'a>)) {
     visit(Node::Var(decl));
 

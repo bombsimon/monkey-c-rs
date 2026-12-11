@@ -40,6 +40,7 @@ fn dispatch_ast(ast: &Ast, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
     diags.extend(rules::super_initializer_call::check_ast(ast, ctx));
     diags.extend(rules::naming_convention::check_ast(ast, ctx));
     diags.extend(rules::local_shadows_member::check_ast(ast, ctx));
+    diags.extend(rules::unused_private_function::check_ast(ast, ctx));
 }
 
 /// Called once for every list of statements, like a block or a `case` arm.
