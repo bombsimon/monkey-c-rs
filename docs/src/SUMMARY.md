@@ -20,6 +20,7 @@
     - [invalid-directive](linter/rules/invalid-directive/README.md)
     - [local-shadows-member](linter/rules/local-shadows-member/README.md)
     - [naming-convention](linter/rules/naming-convention/README.md)
+    - [needless-bool](linter/rules/needless-bool/README.md)
     - [negated-comparison](linter/rules/negated-comparison/README.md)
     - [one-class-per-file](linter/rules/one-class-per-file/README.md)
     - [redundant-else](linter/rules/redundant-else/README.md)

@@ -26,6 +26,7 @@ fn dispatch_expr(
     diags.extend(rules::bool_comparison::check_expr(expr, ctx));
     diags.extend(rules::duplicate_dict_key::check_expr(expr, ctx));
     diags.extend(rules::if_same_then_else::check_expr(expr, ctx));
+    diags.extend(rules::needless_bool::check_expr(expr, ctx));
     diags.extend(rules::negated_comparison::check_expr(expr, parent, ctx));
     diags.extend(rules::self_assignment::check_expr(expr, ctx));
     diags.extend(rules::string_equality::check_expr(expr, ctx));
@@ -45,6 +46,7 @@ fn dispatch_ast(ast: &Ast, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
 
 /// Called once for every list of statements, like a block or a `case` arm.
 fn dispatch_stmts(stmts: &[Stmt], ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
+    diags.extend(rules::needless_bool::check_stmts(stmts, ctx));
     diags.extend(rules::unreachable_code::check_stmts(stmts, ctx));
 }
 
