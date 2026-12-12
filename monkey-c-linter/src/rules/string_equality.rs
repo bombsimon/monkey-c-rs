@@ -1,5 +1,5 @@
-//! `string-equality` — flag `==` / `!=` against a string literal, which compares by reference and
-//! so is never true for two Strings, even with the same text.
+//! `string-equality` — flag `==` / `!=` against a string literal, which compares by reference, so
+//! `==` is never true for two Strings, even with the same text, and `!=` is always true.
 //!
 //! Examples:
 //! - `a == "x"` → `"x".equals(a)`
@@ -7,8 +7,8 @@
 //! - `a != "x"` → `!"x".equals(a)`
 //!
 //! The literal becomes the receiver since `"x".equals(null)` is false, while `a.equals("x")` crashes
-//! when `a` is `null`. The fix is unsafe as it changes the result from always false to comparing
-//! the text, even though that's the only thing the code could have meant.
+//! when `a` is `null`. The fix is unsafe as it changes the result from always false, or always true
+//! for `!=`, to comparing the text, even though that's the only thing the code could have meant.
 use monkey_c_parser::ast::{BinaryOperator, Expr, LiteralValue};
 
 use crate::visit::LintContext;
@@ -21,9 +21,9 @@ pub fn check_expr(expr: &Expr, ctx: &LintContext) -> Option<Diagnostic> {
         return None;
     };
 
-    let negate = match binary.operator {
-        BinaryOperator::Eq => false,
-        BinaryOperator::NotEq => true,
+    let (negate, outcome) = match binary.operator {
+        BinaryOperator::Eq => (false, "never true"),
+        BinaryOperator::NotEq => (true, "always true"),
         _ => return None,
     };
 
@@ -49,7 +49,7 @@ pub fn check_expr(expr: &Expr, ctx: &LintContext) -> Option<Diagnostic> {
     Some(Diagnostic {
         rule: RULE,
         message: format!(
-            "`{full}` compares a String by reference and is never true, use `{replacement}`"
+            "`{full}` compares a String by reference and is {outcome}, use `{replacement}`"
         ),
         span: binary.span,
         fix: Some(Fix::single(binary.span, replacement).into_unsafe()),
@@ -103,6 +103,25 @@ mod tests {
             ),
             r#"function f() { if ("stop".equals(mode)) { stop(); } }"#
         );
+    }
+
+    #[test]
+    fn says_what_each_operator_always_gives() {
+        for (expr, expected) in [
+            (
+                r#"a == "x""#,
+                r#"`a == "x"` compares a String by reference and is never true, use `"x".equals(a)`"#,
+            ),
+            (
+                r#"a != "x""#,
+                r#"`a != "x"` compares a String by reference and is always true, use `!"x".equals(a)`"#,
+            ),
+        ] {
+            let src = format!("function f() {{ return {expr}; }}");
+            let findings = lint_rules(&src, &[RULE]);
+
+            assert_eq!(findings[0].message, expected, "{expr}");
+        }
     }
 
     #[test]
