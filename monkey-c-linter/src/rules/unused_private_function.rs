@@ -11,7 +11,7 @@
 //! Only the class itself can call a `private` function, so if nothing there refers to it, it's
 //! dead code taking up space on a watch with little memory. That holds for a `private` override of
 //! a parent's method too, like `onUpdate`, since neither the runtime nor the parent ever reaches it.
-use monkey_c_parser::ast::{Ast, FunctionDecl, Visibility};
+use monkey_c_parser::ast::{Ast, ClassDecl, FunctionDecl, Visibility};
 
 use crate::Diagnostic;
 use crate::class_members::ClassMembers;
@@ -32,16 +32,28 @@ pub fn check_ast(ast: &Ast, _ctx: &LintContext) -> Vec<Diagnostic> {
         // `new` calls `initialize` without naming it.
         .filter(|function| function.name.node != "initialize")
         .filter(|function| !members.is_referenced(&function.name.node))
-        .map(|function| diagnostic(&class.name.node, function))
+        .map(|function| diagnostic(class, function))
         .collect()
 }
 
-fn diagnostic(class: &str, function: &FunctionDecl) -> Diagnostic {
+/// In a class that extends another, the function may be a private override, where the fix is to
+/// drop `private` rather than the function, so the message says so.
+fn diagnostic(class: &ClassDecl, function: &FunctionDecl) -> Diagnostic {
     let name = &function.name.node;
+    let class_name = &class.name.node;
+
+    let message = match &class.extends {
+        Some(parent) => format!(
+            "private function `{name}` is never used in `{class_name}`. If it overrides a method \
+             of `{}`, remove `private`, since a parent never calls a private override",
+            parent.node
+        ),
+        None => format!("private function `{name}` is never used in `{class_name}`"),
+    };
 
     Diagnostic {
         rule: RULE,
-        message: format!("private function `{name}` is never used in `{class}`"),
+        message,
         span: function.name.span,
         fix: None,
     }
@@ -85,6 +97,21 @@ mod tests {
             findings("private function getTimeZoneOld() { return 0; }"),
             ["private function `getTimeZoneOld` is never used in `Foo`"]
         );
+    }
+
+    #[test]
+    fn says_a_private_override_never_runs_in_a_subclass() {
+        let findings = lint_rules(
+            "class Child extends Base { private function getCode() {} }",
+            &[RULE],
+        );
+
+        assert_eq!(
+            findings[0].message,
+            "private function `getCode` is never used in `Child`. If it overrides a method of \
+             `Base`, remove `private`, since a parent never calls a private override"
+        );
+        assert!(findings[0].fix.is_none());
     }
 
     #[test]
