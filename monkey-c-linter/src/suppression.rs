@@ -812,6 +812,7 @@ function f() {
         x == true
     ); // rafiki: ignore[bool-comparison]
     var b = y == true;
+    return [a, b];
 }
 "#;
 
