@@ -58,6 +58,7 @@ impl<'a> FunctionLocals<'a> {
             Node::Expr(Expr::Assign(assign)) => {
                 if let Expr::Ident(ident) = strip_parens(&assign.target) {
                     writes.insert(ident.span.start);
+                    collect_self_reads(&ident.name, &assign.value, &mut writes);
                 }
             }
             Node::Expr(Expr::Ident(ident)) => {
@@ -83,7 +84,8 @@ impl<'a> FunctionLocals<'a> {
         self.names.contains(name)
     }
 
-    /// Whether a bare `name` is used for its value anywhere in the body.
+    /// Whether a bare `name` is used for its value anywhere in the body, other than to compute a new
+    /// value for itself, like in `x = x + 1`.
     pub fn is_read(&self, name: &str) -> bool {
         self.read.contains(name)
     }
@@ -91,6 +93,26 @@ impl<'a> FunctionLocals<'a> {
     /// Whether a bare `name` is assigned with `=`, a compound assignment or a `name++;` statement.
     pub fn is_assigned(&self, name: &str) -> bool {
         self.assigned.contains(name)
+    }
+}
+
+/// Marks `name` in `value` as a write when `value` is only arithmetic on it, like `x = x * 2 + 1`,
+/// since the old value never leaves the variable, the same as `x += 1`. Inside a call, member
+/// access or anything else the value goes somewhere, so it's still a read.
+fn collect_self_reads(name: &str, value: &Expr, writes: &mut HashSet<usize>) {
+    match value {
+        Expr::Ident(ident) if ident.name == name => {
+            writes.insert(ident.span.start);
+        }
+        Expr::Paren(paren) => collect_self_reads(name, &paren.inner, writes),
+        Expr::Binary(binary) => {
+            collect_self_reads(name, &binary.left, writes);
+            collect_self_reads(name, &binary.right, writes);
+        }
+        Expr::Unary(unary) if !unary.operator.is_increment_or_decrement() => {
+            collect_self_reads(name, &unary.operand, writes);
+        }
+        _ => {}
     }
 }
 
@@ -134,12 +156,29 @@ mod tests {
         with_locals(
             "function f() { a = 1; b += 1; c++; --d; g(e++); h = h + 1; return i; }",
             |locals| {
-                for name in ["a", "b", "c", "d"] {
+                for name in ["a", "b", "c", "d", "h"] {
                     assert!(locals.is_assigned(name), "{name}");
                     assert!(!locals.is_read(name), "{name}");
                 }
 
-                for name in ["e", "h", "i", "g"] {
+                for name in ["e", "i", "g"] {
+                    assert!(locals.is_read(name), "{name}");
+                }
+            },
+        );
+    }
+
+    #[test]
+    fn arithmetic_on_itself_is_a_write() {
+        with_locals(
+            "function f() { a = a + 1; b = (b * 2) - -b; c = !c; d = g(d); e = e.next; h = k[h]; }",
+            |locals| {
+                for name in ["a", "b", "c"] {
+                    assert!(locals.is_assigned(name), "{name}");
+                    assert!(!locals.is_read(name), "{name}");
+                }
+
+                for name in ["d", "e", "h"] {
                     assert!(locals.is_read(name), "{name}");
                 }
             },
