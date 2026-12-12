@@ -14,6 +14,7 @@ what the code does, and only run with
 | [`bool-comparison`](./bool-comparison)                 | Comparing with `true` or `false`                             | Unsafe | On      |
 | [`collapsible-else-if`](./collapsible-else-if)         | An `else` block that only contains an `if`                   | Safe   | On      |
 | [`collapsible-if`](./collapsible-if)                   | An `if` that only contains another `if`                      | Safe   | On      |
+| [`complex-function`](./complex-function)               | A function with a cyclomatic complexity over 10              | None   | Off     |
 | [`compound-assignment`](./compound-assignment)         | `x = x + n` instead of `x += n`                              | Safe   | On      |
 | [`duplicate-case`](./duplicate-case)                   | A `case` label repeated in the same `switch`                 | None   | On      |
 | [`duplicate-dict-key`](./duplicate-dict-key)           | A key repeated in the same dictionary literal                | None   | On      |
