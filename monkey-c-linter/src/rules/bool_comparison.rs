@@ -57,10 +57,12 @@ pub fn check_expr(expr: &Expr, ctx: &LintContext) -> Option<Diagnostic> {
     let full = ctx.text(binary.span);
     let message = match (quotable(full), quotable(&replacement)) {
         (Some(full), Some(replacement)) => {
-            format!("comparison to boolean literal — `{full}` can be written as `{replacement}`")
+            format!("`{full}` can be written as `{replacement}`")
         }
-        _ if negate => "comparison to boolean literal — negate the value instead".to_string(),
-        _ => "comparison to boolean literal — use the value itself".to_string(),
+        _ if negate => {
+            "this comparison with a boolean can be written as the negated value".to_string()
+        }
+        _ => "this comparison with a boolean can be written as the value itself".to_string(),
     };
 
     Some(

@@ -41,7 +41,7 @@ pub fn check_class(class: &ClassDecl, ctx: &LintContext) -> Option<Diagnostic> {
     Some(Diagnostic::new(
         RULE,
         format!(
-            "`{}.initialize` should call `{}.initialize(...)` to chain to the superclass",
+            "`{}.initialize` never calls `{}.initialize`, which Monkey C doesn't do for you",
             class.name.node, parent_last
         ),
         init.span,

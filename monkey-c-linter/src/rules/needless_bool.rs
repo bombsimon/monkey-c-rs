@@ -82,9 +82,7 @@ pub fn check_expr(expr: &Expr, ctx: &LintContext) -> Option<Diagnostic> {
     let full = ctx.text(ternary.span);
     let message = match (quotable(full), quotable(&replacement)) {
         (Some(full), Some(replacement)) => format!("`{full}` can be written as `{replacement}`"),
-        _ => "this ternary returns `true` or `false` from its condition and can be just the \
-              condition"
-            .to_string(),
+        _ => "this ternary can be just its condition".to_string(),
     };
 
     let fix = fix(ternary.span, condition.span(), replacement, ctx);
@@ -103,11 +101,8 @@ fn check_if(if_stmt: &IfStmt, span: Span, negate: bool, ctx: &LintContext) -> Op
 
     let replacement = format!("return {};", condition_text(condition, negate, ctx));
     let message = match quotable(&replacement) {
-        Some(replacement) => {
-            format!("this `if` returns a `Boolean` from its condition and can be `{replacement}`")
-        }
-        None => "this `if` returns a `Boolean` from its condition and can return it directly"
-            .to_string(),
+        Some(replacement) => format!("this `if` can be written as `{replacement}`"),
+        None => "this `if` can return its condition directly".to_string(),
     };
     let fix = fix(span, condition.span(), replacement, ctx);
     let fix = if boolean {
@@ -259,8 +254,7 @@ mod tests {
 
         assert_eq!(
             findings[0].message,
-            "this ternary returns `true` or `false` from its condition and can be just the \
-             condition"
+            "this ternary can be just its condition"
         );
         assert!(findings[0].fix.is_some());
     }

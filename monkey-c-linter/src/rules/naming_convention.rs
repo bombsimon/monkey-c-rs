@@ -84,7 +84,7 @@ pub fn check_enum(e: &EnumDecl, _ctx: &LintContext) -> Vec<Diagnostic> {
             diags.push(Diagnostic::new(
                 RULE,
                 format!(
-                    "enum variant `{}` should be SCREAMING_SNAKE_CASE, e.g. `{suggested}`",
+                    "enum variant `{}` should be SCREAMING_SNAKE_CASE, like `{suggested}`",
                     v.name
                 ),
                 v.span,
@@ -131,7 +131,7 @@ fn pascal(name: &str, span: Span, label: &str) -> Option<Diagnostic> {
 
     Some(Diagnostic::new(
         RULE,
-        format!("{label} `{name}` should be PascalCase, e.g. `{suggested}`"),
+        format!("{label} `{name}` should be PascalCase, like `{suggested}`"),
         span,
     ))
 }
@@ -145,7 +145,7 @@ fn camel(name: &str, span: Span, label: &str) -> Option<Diagnostic> {
 
     Some(Diagnostic::new(
         RULE,
-        format!("{label} `{name}` should be camelCase, e.g. `{suggested}`"),
+        format!("{label} `{name}` should be camelCase, like `{suggested}`"),
         span,
     ))
 }
@@ -159,7 +159,7 @@ fn underscore_camel(name: &str, span: Span, label: &str) -> Option<Diagnostic> {
 
     Some(Diagnostic::new(
         RULE,
-        format!("{label} `{name}` should be `_camelCase`, e.g. `{suggested}`"),
+        format!("{label} `{name}` should be `_camelCase`, like `{suggested}`"),
         span,
     ))
 }

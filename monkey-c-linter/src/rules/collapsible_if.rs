@@ -84,7 +84,14 @@ fn check_collapsible_if(s: &IfStmt, ctx: &LintContext) -> Option<Diagnostic> {
         replacement: String::new(),
     };
 
-    Some(Diagnostic::new(RULE_IF, "this `if` and its single nested `if` can be collapsed by combining the conditions with `&&`", header).with_fix(Fix::new(vec![header_edit, outer_brace])))
+    Some(
+        Diagnostic::new(
+            RULE_IF,
+            "this `if` and the `if` inside it can be combined with `&&`",
+            header,
+        )
+        .with_fix(Fix::new(vec![header_edit, outer_brace])),
+    )
 }
 
 /// `else { if (b) { … } }` → `else if (b) { … }`. The nested `if` keeps its own

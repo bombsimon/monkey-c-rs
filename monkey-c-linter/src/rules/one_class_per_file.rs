@@ -34,7 +34,7 @@ pub fn check_document(nodes: &[Ast], _ctx: &LintContext) -> Vec<Diagnostic> {
             Diagnostic::new(
                 RULE,
                 format!(
-                    "more than one class declared in this file; move `{}` to its own file",
+                    "`{}` is another class in this file, move it to its own file",
                     c.name.node
                 ),
                 Span {

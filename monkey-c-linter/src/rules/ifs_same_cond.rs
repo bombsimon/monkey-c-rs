@@ -38,7 +38,7 @@ pub fn check_if_chain(head: &IfStmt, _ctx: &LintContext) -> Vec<Diagnostic> {
         .map(|condition| {
             Diagnostic::new(
                 RULE,
-                "this `if` has the same condition as an earlier arm in the chain - likely a copy-paste error",
+                "this condition repeats an earlier one in the chain, so its branch never runs",
                 *condition.span(),
             )
         })
