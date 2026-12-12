@@ -1,15 +1,18 @@
 //! A plain walk over a function body for rules that need to look at the whole body at once, like
 //! collecting everything a class assigns before deciding what to report.
-use monkey_c_parser::ast::{CaseLabel, ElseBranch, Expr, ForInit, IfStmt, Stmt, VarDecl};
+use monkey_c_parser::ast::{CaseLabel, ElseBranch, Expr, ExprStmt, ForInit, IfStmt, Stmt, VarDecl};
 
 /// A node reached while walking a body.
 pub enum Node<'a> {
     Var(&'a VarDecl),
+    /// An expression used as a statement, whose value is thrown away. Reached before the
+    /// expression itself.
+    ExprStmt(&'a ExprStmt),
     Expr(&'a Expr),
 }
 
-/// Calls `visit` for every `var` declaration and every expression in `stmts`, nested ones
-/// included.
+/// Calls `visit` for every `var` declaration, expression statement and expression in `stmts`,
+/// nested ones included.
 pub fn stmts<'a>(stmts: &'a [Stmt], visit: &mut impl FnMut(Node<'a>)) {
     for stmt in stmts {
         statement(stmt, visit);
@@ -80,7 +83,10 @@ fn statement<'a>(stmt: &'a Stmt, visit: &mut impl FnMut(Node<'a>)) {
             }
         }
         Stmt::Var(decl) => var_decl(decl, visit),
-        Stmt::Expr(expr_stmt) => expression(&expr_stmt.expr, visit),
+        Stmt::Expr(expr_stmt) => {
+            visit(Node::ExprStmt(expr_stmt));
+            expression(&expr_stmt.expr, visit);
+        }
         Stmt::Break(_) | Stmt::Continue(_) => {}
     }
 }

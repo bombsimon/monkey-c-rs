@@ -5,6 +5,7 @@ use monkey_c_parser::ast::{
 };
 
 use crate::class_members::ClassMembers;
+use crate::function_locals::FunctionLocals;
 use crate::{Diagnostic, rules};
 
 /// What rules can read besides the node they check, such as the source text to build fixes from
@@ -13,6 +14,7 @@ pub struct LintContext<'a> {
     pub source: &'a str,
     pub(crate) class: Option<&'a ClassMembers<'a>>,
     pub(crate) function: Option<&'a FunctionDecl>,
+    pub(crate) locals: Option<&'a FunctionLocals<'a>>,
 }
 
 /// `parent` is the expression `expr` is a direct operand of, if any.
@@ -41,9 +43,15 @@ fn dispatch_document(nodes: &[Ast], ctx: &LintContext, diags: &mut Vec<Diagnosti
 fn dispatch_ast(ast: &Ast, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
     diags.extend(rules::super_initializer_call::check_ast(ast, ctx));
     diags.extend(rules::naming_convention::check_ast(ast, ctx));
+    diags.extend(rules::complex_function::check_ast(ast, ctx));
     diags.extend(rules::too_many_arguments::check_ast(ast, ctx));
     diags.extend(rules::local_shadows_member::check_ast(ast, ctx));
     diags.extend(rules::unused_private_function::check_ast(ast, ctx));
+}
+
+/// Called once for every function, with its locals in `ctx`.
+fn dispatch_function(ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
+    diags.extend(rules::unused_variable::check_function(ctx));
 }
 
 /// Called once for every list of statements, like a block or a `case` arm.
@@ -78,6 +86,7 @@ pub fn walk(ast: &Ast, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
                 source: ctx.source,
                 class: Some(&members),
                 function: None,
+                locals: None,
             };
 
             for node in &decl.body {
@@ -85,11 +94,15 @@ pub fn walk(ast: &Ast, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
             }
         }
         Ast::Function(decl) => {
+            let locals = FunctionLocals::collect(decl);
             let function_ctx = LintContext {
                 source: ctx.source,
                 class: ctx.class,
                 function: Some(decl),
+                locals: Some(&locals),
             };
+
+            dispatch_function(&function_ctx, diags);
 
             if let Some(body) = &decl.body {
                 walk_stmts(&body.stmts, &function_ctx, diags);
@@ -168,6 +181,7 @@ fn walk_stmt(stmt: &Stmt, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
         }
         Stmt::Switch(s) => {
             diags.extend(rules::duplicate_case::check_switch(s, ctx));
+            diags.extend(rules::switch_fallthrough::check_switch(s, ctx));
             walk_expr(&s.discriminant.inner, ctx, diags);
             for case in &s.cases {
                 if let CaseLabel::Value(e) = &case.label {
