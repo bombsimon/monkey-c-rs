@@ -14,41 +14,35 @@
 //!
 //! There's no fix, like in rustc and ruff, since deleting code is too invasive for a finding that
 //! often means something was forgotten rather than left over.
-use std::collections::HashSet;
-
-use monkey_c_parser::ast::{Ast, Binding, Expr, FunctionDecl, UnaryOperator, VarDecl};
+use monkey_c_parser::ast::Binding;
 
 use crate::Diagnostic;
-use crate::structural::strip_parens;
-use crate::traverse::{self, Node};
+use crate::function_locals::FunctionLocals;
 use crate::visit::LintContext;
 
 pub const RULE: &str = "unused-variable";
 
-pub fn check_ast(ast: &Ast, _ctx: &LintContext) -> Vec<Diagnostic> {
-    let Ast::Function(function) = ast else {
+pub fn check_function(ctx: &LintContext) -> Vec<Diagnostic> {
+    let Some(locals) = ctx.locals else {
         return Vec::new();
     };
 
-    let usage = Usage::collect(function);
-
-    usage
-        .declarations
-        .iter()
+    locals
+        .declarations()
         .flat_map(|decl| decl.bindings.iter())
         .filter(|binding| {
             let name = binding.name.node.as_str();
 
-            !name.starts_with('_') && !usage.read.contains(name)
+            !name.starts_with('_') && !locals.is_read(name)
         })
-        .map(|binding| diagnostic(binding, &usage))
+        .map(|binding| diagnostic(binding, locals))
         .collect()
 }
 
-fn diagnostic(binding: &Binding, usage: &Usage) -> Diagnostic {
+fn diagnostic(binding: &Binding, locals: &FunctionLocals) -> Diagnostic {
     let name = binding.name.node.as_str();
 
-    let message = if usage.assigned.contains(name) {
+    let message = if locals.is_assigned(name) {
         format!("`{name}` is assigned to but never read")
     } else {
         format!("`{name}` is never read")
@@ -60,68 +54,6 @@ fn diagnostic(binding: &Binding, usage: &Usage) -> Diagnostic {
         span: binding.name.span,
         fix: None,
     }
-}
-
-/// The locals a function declares and which names it reads or assigns.
-struct Usage<'a> {
-    declarations: Vec<&'a VarDecl>,
-    read: HashSet<&'a str>,
-    assigned: HashSet<&'a str>,
-}
-
-impl<'a> Usage<'a> {
-    fn collect(function: &'a FunctionDecl) -> Self {
-        let mut usage = Self {
-            declarations: Vec::new(),
-            read: HashSet::new(),
-            assigned: HashSet::new(),
-        };
-
-        let Some(body) = &function.body else {
-            return usage;
-        };
-
-        // Where a name is only written, by its start. A node is always visited before the names
-        // inside it, so these are known by the time the name itself is reached.
-        let mut writes = HashSet::new();
-
-        traverse::stmts(&body.stmts, &mut |node| match node {
-            Node::Var(decl) => usage.declarations.push(decl),
-            Node::ExprStmt(stmt) => {
-                if let Expr::Unary(unary) = &stmt.expr
-                    && is_step(&unary.operator)
-                    && let Expr::Ident(ident) = strip_parens(&unary.operand)
-                {
-                    writes.insert(ident.span.start);
-                }
-            }
-            Node::Expr(Expr::Assign(assign)) => {
-                if let Expr::Ident(ident) = strip_parens(&assign.target) {
-                    writes.insert(ident.span.start);
-                }
-            }
-            Node::Expr(Expr::Ident(ident)) => {
-                if writes.contains(&ident.span.start) {
-                    usage.assigned.insert(ident.name.as_str());
-                } else {
-                    usage.read.insert(ident.name.as_str());
-                }
-            }
-            Node::Expr(_) => {}
-        });
-
-        usage
-    }
-}
-
-fn is_step(operator: &UnaryOperator) -> bool {
-    matches!(
-        operator,
-        UnaryOperator::PreInc
-            | UnaryOperator::PreDec
-            | UnaryOperator::PostInc
-            | UnaryOperator::PostDec
-    )
 }
 
 #[cfg(test)]
