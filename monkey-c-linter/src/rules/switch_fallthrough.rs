@@ -15,9 +15,9 @@
 //! arm ending with a comment like `// fallthrough` that says it's on purpose.
 use monkey_c_parser::ast::SwitchStmt;
 
-use crate::Diagnostic;
 use crate::flow::stmts_never_finish;
 use crate::visit::LintContext;
+use crate::{Diagnostic, comments};
 
 pub const RULE: &str = "switch-fallthrough";
 
@@ -34,8 +34,12 @@ pub fn check_switch(switch: &SwitchStmt, ctx: &LintContext) -> Vec<Diagnostic> {
             }
 
             // Only whitespace and comments sit between an arm's last statement and the next label.
+            // A `rafiki: ignore[switch-fallthrough]` mentions it too, but silences rather than marks.
             let gap = &ctx.source[last.span().end..next.span.start];
-            if mentions_fallthrough(gap) {
+            if comments::explanations(gap)
+                .into_iter()
+                .any(mentions_fallthrough)
+            {
                 return None;
             }
 
@@ -71,8 +75,13 @@ fn mentions_fallthrough(comment: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use monkey_c_parser::parser::Parser;
+
     use super::RULE;
+    use crate::rules::unused_ignore;
+    use crate::suppression::ignore_fix;
     use crate::test_support::lint_rules;
+    use crate::{apply_fixes, lint};
 
     /// The source text of each finding in `src`.
     fn flagged(src: &str) -> Vec<&str> {
@@ -164,6 +173,47 @@ mod tests {
     #[test]
     fn flags_an_arm_with_an_unrelated_comment() {
         let src = "function f() { switch (a) { case 1: g(); // draws
+        case 2: h(); } }";
+
+        assert_eq!(flagged(src), ["case 1:"]);
+    }
+
+    #[test]
+    fn its_own_ignore_comment_is_not_a_fallthrough_comment() {
+        let src = "function f() { switch (a) {
+        case 1: g(); // rafiki: ignore[switch-fallthrough]
+        case 2: h(); } }";
+
+        assert!(lint_rules(src, &[RULE, unused_ignore::RULE]).is_empty());
+    }
+
+    #[test]
+    fn the_ignore_fix_silences_it_without_looking_unused() {
+        let src = "function f(key) {
+    switch (key) {
+        case 1:
+            g();
+        case 2:
+            h();
+    }
+}
+";
+        let output = Parser::new(src).parse().expect("parse");
+        let finding = lint(&output, src)
+            .into_iter()
+            .find(|finding| finding.rule == RULE)
+            .expect("a fallthrough");
+        let fix = ignore_fix(&output, src, &finding).expect("can be ignored");
+        let ignored = apply_fixes(src, [&fix]);
+
+        assert!(ignored.contains("case 1: // rafiki: ignore[switch-fallthrough]"));
+        assert!(lint_rules(&ignored, &[RULE, unused_ignore::RULE]).is_empty());
+    }
+
+    #[test]
+    fn a_directive_for_another_rule_is_not_a_fallthrough_comment() {
+        let src = "function f() { switch (a) {
+        case 1: g(); // rafiki: ignore[bool-comparison] fallthrough
         case 2: h(); } }";
 
         assert_eq!(flagged(src), ["case 1:"]);

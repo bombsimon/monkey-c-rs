@@ -21,7 +21,9 @@ the same way [`unreachable-code`](../unreachable-code) decides it, so
 - The last arm.
 - Arms ending with a comment saying it's on purpose. Like `eslint`, any comment
   containing `fallthrough`, `fall through` or `falls through` counts, in any
-  case and with or without a hyphen.
+  case and with or without a hyphen. A `rafiki: ignore[switch-fallthrough]`
+  comment doesn't count, since it silences the finding rather than marking the
+  fallthrough as on purpose.
 
 ## Example
 
