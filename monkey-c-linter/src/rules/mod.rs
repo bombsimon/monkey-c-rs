@@ -8,6 +8,7 @@ pub mod if_same_then_else;
 pub mod ifs_same_cond;
 pub mod invalid_directive;
 pub mod local_shadows_member;
+pub mod missing_type_annotation;
 pub mod naming_convention;
 pub mod needless_bool;
 pub mod negated_comparison;
@@ -101,6 +102,12 @@ pub const ALL: &[Rule] = &[
         summary: "A local with the same name as a member that's never set",
         fix: FixAvailability::None,
         enabled_by_default: true,
+    },
+    Rule {
+        name: missing_type_annotation::RULE,
+        summary: "A parameter, return type or member variable without a type",
+        fix: FixAvailability::None,
+        enabled_by_default: false,
     },
     Rule {
         name: naming_convention::RULE,
