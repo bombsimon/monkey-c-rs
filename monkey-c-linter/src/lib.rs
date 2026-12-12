@@ -20,6 +20,7 @@ mod blocks;
 mod class_members;
 mod comments;
 mod flow;
+mod function_locals;
 pub mod rules;
 mod structural;
 pub mod suppression;
@@ -114,6 +115,7 @@ pub fn lint_selected(
         source,
         class: None,
         function: None,
+        locals: None,
     };
     let mut diags = Vec::new();
     visit::walk(&output.ast, &ctx, &mut diags);
