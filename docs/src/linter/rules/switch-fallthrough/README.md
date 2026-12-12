@@ -25,6 +25,27 @@ the same way [`unreachable-code`](../unreachable-code) decides it, so
   comment doesn't count, since it silences the finding rather than marking the
   fallthrough as on purpose.
 
+## Allowing it for a whole `switch`
+
+When a `switch` falls through on purpose in many arms, a
+[`rafiki: ignore`](../../../linter#suppressing-findings) comment on its own line
+above it covers every arm, instead of one comment per arm:
+
+```monkey-c
+// rafiki: ignore[switch-fallthrough] each level adds the items of the ones below
+switch (level) {
+    case LEVEL_ALL:
+        addItem(:battery);
+    case LEVEL_SOME:
+        addItem(:steps);
+    case LEVEL_FEW:
+        addItem(:time);
+}
+```
+
+It also silences any fallthrough added to that `switch` later, so prefer a
+`// fallthrough` comment on the arms that need it when there are only a few.
+
 ## Example
 
 ```monkey-c

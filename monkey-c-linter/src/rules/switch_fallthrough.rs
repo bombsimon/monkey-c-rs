@@ -218,4 +218,34 @@ mod tests {
 
         assert_eq!(flagged(src), ["case 1:"]);
     }
+
+    #[test]
+    fn one_ignore_comment_above_the_switch_covers_every_arm() {
+        let src = "function f(level) {
+    // rafiki: ignore[switch-fallthrough] each level adds the items of the ones below
+    switch (level) {
+        case LEVEL_ALL:
+            addItem(:battery);
+        case LEVEL_SOME:
+            addItem(:steps);
+        case LEVEL_FEW:
+            addItem(:time);
+    }
+    switch (level) {
+        case LEVEL_ALL:
+            addItem(:battery);
+        default:
+            addItem(:steps);
+    }
+}
+";
+        let findings = lint_rules(src, &[RULE, unused_ignore::RULE]);
+
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].rule, RULE);
+        assert!(
+            src[findings[0].span.start..]
+                .starts_with("case LEVEL_ALL:\n            addItem(:battery);\n        default")
+        );
+    }
 }

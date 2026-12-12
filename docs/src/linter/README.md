@@ -78,10 +78,11 @@ function onUpdate_legacy(dc as Dc) as Void {
 }
 ```
 
-A comment on its own line covers the whole declaration or statement below it,
-like the function above, including its annotations. A comment at the end of a
-line covers that line and the statement it ends, so it still applies after the
-formatter splits a long statement over several lines.
+A comment on its own line covers the whole declaration or statement below it
+and everything inside it, like the function above, including its annotations.
+Above a `switch` or `if`, it covers every arm or branch. A comment at the end of
+a line covers that line and the statement it ends, so it still applies after
+the formatter splits a long statement over several lines.
 
 To silence a rule for a whole file, use `rafiki: file-ignore` before any code:
 
