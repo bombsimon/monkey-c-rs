@@ -26,6 +26,7 @@ mod expressions;
 mod fixing;
 mod flow;
 mod function_locals;
+mod if_chain;
 pub mod rules;
 mod snippet;
 mod structural;

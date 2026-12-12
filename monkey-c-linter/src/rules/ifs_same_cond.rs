@@ -14,39 +14,35 @@
 //! Conditions are compared structurally, so formatting differences don't hide a duplicate — `a ==
 //! b` matches `a==b`. Conditions that aren't pure, like a call or `i++`, are ignored since two
 //! structurally identical copies need not evaluate to the same value.
-use monkey_c_parser::ast::{ElseBranch, Expr, IfStmt};
+use monkey_c_parser::ast::IfStmt;
 
 use crate::Diagnostic;
-use crate::structural::{expr_eq, is_pure};
+use crate::if_chain::IfChain;
+use crate::structural::{expr_eq, is_pure, repeats};
 use crate::visit::LintContext;
 
 pub const RULE: &str = "ifs-same-cond";
 
 pub fn check_if_chain(head: &IfStmt, _ctx: &LintContext) -> Vec<Diagnostic> {
-    let mut seen: Vec<&Expr> = Vec::new();
-    let mut diags = Vec::new();
+    let chain = IfChain::new(head);
+    // A condition with side effects can give a different value each time, so a structural match
+    // doesn't imply the same value.
+    let conditions = chain
+        .ifs
+        .iter()
+        .map(|if_stmt| &if_stmt.condition.inner)
+        .filter(|condition| is_pure(condition));
 
-    let mut current = head;
-    loop {
-        let condition = &current.condition.inner;
-
-        // A condition with side effects can give a different value each time, so a structural
-        // match doesn't imply the same value.
-        if is_pure(condition) {
-            if seen.iter().any(|earlier| expr_eq(earlier, condition)) {
-                diags.push(Diagnostic::new(RULE, "this `if` has the same condition as an earlier arm in the chain - likely a copy-paste error", *condition.span()));
-            } else {
-                seen.push(condition);
-            }
-        }
-
-        match &current.else_branch {
-            Some(ElseBranch::If(inner)) => current = inner,
-            _ => break,
-        }
-    }
-
-    diags
+    repeats(conditions, expr_eq)
+        .into_iter()
+        .map(|condition| {
+            Diagnostic::new(
+                RULE,
+                "this `if` has the same condition as an earlier arm in the chain - likely a copy-paste error",
+                *condition.span(),
+            )
+        })
+        .collect()
 }
 
 #[cfg(test)]

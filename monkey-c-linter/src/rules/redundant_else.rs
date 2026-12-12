@@ -16,8 +16,9 @@
 //! The fix only deletes the `else` and the block's braces, so the body is never copied and keeps
 //! its indentation until formatted. It's skipped when the `else` block declares a `var`, since
 //! moving it out of the block widens its scope, and when a comment sits next to the `else`.
-use monkey_c_parser::ast::{BlockStmt, ElseBranch, IfStmt, Span, Stmt};
+use monkey_c_parser::ast::{BlockStmt, IfStmt, Span, Stmt};
 
+use crate::if_chain::IfChain;
 use crate::visit::LintContext;
 use crate::{Diagnostic, Edit, Fix, comments};
 
@@ -26,20 +27,17 @@ pub const RULE: &str = "redundant-else";
 /// Checks the chain starting at `head`, which must be the head of an `if` chain: from an
 /// `else if`, the final `else` also depends on the branches before it.
 pub fn check_if_chain(head: &IfStmt, ctx: &LintContext) -> Option<Diagnostic> {
-    let mut exits = Vec::new();
-    let mut current = head;
+    let chain = IfChain::new(head);
+    let block = chain.else_block?;
+    let current = chain.ifs.last()?;
 
-    let block = loop {
-        let exit = exit_keyword(&current.then_branch)?;
+    let mut exits = Vec::new();
+    for if_stmt in &chain.ifs {
+        let exit = exit_keyword(&if_stmt.then_branch)?;
         if !exits.contains(&exit) {
             exits.push(exit);
         }
-
-        match current.else_branch.as_ref()? {
-            ElseBranch::If(inner) => current = inner,
-            ElseBranch::Block(block) => break block,
-        }
-    };
+    }
 
     let else_start = current.else_kw_start?;
     let span = Span {

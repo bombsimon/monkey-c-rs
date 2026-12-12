@@ -14,9 +14,10 @@
 //! where one branch was meant to differ, or branches that are deliberately alike. Branches are compared structurally, so comments and
 //! formatting don't hide a match. `switch` arms are left alone since they're often grouped on
 //! purpose.
-use monkey_c_parser::ast::{BlockStmt, ElseBranch, Expr, IfStmt};
+use monkey_c_parser::ast::{BlockStmt, Expr, IfStmt};
 
 use crate::Diagnostic;
+use crate::if_chain::IfChain;
 use crate::structural::{expr_eq, stmts_eq};
 use crate::visit::LintContext;
 
@@ -24,21 +25,7 @@ pub const RULE: &str = "if-same-then-else";
 
 /// Checks the whole chain at once, so it's only called with the head of an `if` chain.
 pub fn check_if_chain(head: &IfStmt, _ctx: &LintContext) -> Vec<Diagnostic> {
-    let mut branches: Vec<&BlockStmt> = Vec::new();
-    let mut current = head;
-
-    loop {
-        branches.push(&current.then_branch);
-
-        match &current.else_branch {
-            Some(ElseBranch::If(inner)) => current = inner,
-            Some(ElseBranch::Block(block)) => {
-                branches.push(block);
-                break;
-            }
-            None => break,
-        }
-    }
+    let branches: Vec<&BlockStmt> = IfChain::new(head).branches().collect();
 
     branches
         .windows(2)

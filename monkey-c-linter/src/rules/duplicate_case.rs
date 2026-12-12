@@ -19,30 +19,23 @@ use monkey_c_parser::ast::{CaseLabel, SwitchCase, SwitchStmt};
 
 use crate::Diagnostic;
 use crate::snippet::quotable;
-use crate::structural::{expr_eq, is_pure, type_eq};
+use crate::structural::{expr_eq, is_pure, repeats, type_eq};
 use crate::visit::LintContext;
 
 pub const RULE: &str = "duplicate-case";
 
 pub fn check_switch(switch: &SwitchStmt, ctx: &LintContext) -> Vec<Diagnostic> {
-    let mut seen: Vec<&CaseLabel> = Vec::new();
-    let mut diags = Vec::new();
+    let comparable = switch
+        .cases
+        .iter()
+        .filter(|case| is_comparable(&case.label));
 
-    for case in &switch.cases {
-        let label = &case.label;
-
-        if !is_comparable(label) {
-            continue;
-        }
-
-        if seen.iter().any(|earlier| label_eq(earlier, label)) {
-            diags.push(diagnostic(case, ctx));
-        } else {
-            seen.push(label);
-        }
-    }
-
-    diags
+    repeats(comparable, |earlier, case| {
+        label_eq(&earlier.label, &case.label)
+    })
+    .into_iter()
+    .map(|case| diagnostic(case, ctx))
+    .collect()
 }
 
 fn diagnostic(case: &SwitchCase, ctx: &LintContext) -> Diagnostic {
