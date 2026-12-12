@@ -64,8 +64,13 @@ pub fn check_if(if_stmt: &IfStmt, ctx: &LintContext) -> Vec<Diagnostic> {
 
 #[cfg(test)]
 mod tests {
+    use monkey_c_parser::parser::Parser;
+
     use super::RULE;
+    use crate::rules::unused_ignore;
+    use crate::suppression::ignore_fix;
     use crate::test_support::{fix_rules, lint_rules};
+    use crate::{apply_fixes, lint};
 
     /// The source text of each finding in `src`.
     fn flagged(src: &str) -> Vec<&str> {
@@ -157,5 +162,40 @@ mod tests {
         ] {
             assert!(flagged(src).is_empty(), "{src}");
         }
+    }
+
+    #[test]
+    fn the_ignore_fix_silences_it_without_looking_unused() {
+        for src in [
+            "function f() {\n    if (a) {\n        g();\n    } else {\n    }\n}\n",
+            "function f() {\n    if (a) {\n    } else {\n        g();\n    }\n}\n",
+        ] {
+            let output = Parser::new(src).parse().expect("parse");
+            let finding = lint(&output, src)
+                .into_iter()
+                .find(|finding| finding.rule == RULE)
+                .expect("an empty block");
+            let fix = ignore_fix(&output, src, &finding).expect("can be ignored");
+            let ignored = apply_fixes(src, [&fix]);
+
+            assert!(
+                ignored.contains("{ // rafiki: ignore[empty-block]"),
+                "{ignored}"
+            );
+            assert!(
+                lint_rules(&ignored, &[RULE, unused_ignore::RULE]).is_empty(),
+                "{ignored}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_directive_is_not_an_explanation() {
+        let src = "function f() { if (a) { g(); } else { /* rafiki: ignore[bool-comparison] */ } }";
+
+        assert_eq!(
+            flagged(src),
+            ["else { /* rafiki: ignore[bool-comparison] */ }"]
+        );
     }
 }
