@@ -1,4 +1,4 @@
-//! `complex-function` - flag a function whose cyclomatic complexity is over [`MAX_COMPLEXITY`].
+//! `complex-function` - flag a function whose cyclomatic complexity is over its limit, 10 by default.
 //!
 //! Complexity starts at 1, and each `if`, `else if`, `case`, loop, `catch`, `?:`, `&&` and `||`
 //! adds one, like eslint's `complexity`. `default` and `else` don't add any, since they're the
@@ -14,10 +14,22 @@ use crate::visit::LintContext;
 
 pub const RULE: &str = "complex-function";
 
-/// McCabe's original limit, which is also ruff's default `max-complexity`.
-pub const MAX_COMPLEXITY: usize = 10;
+/// The rule's settings, from `[lint.complex-function]`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Options {
+    pub max_complexity: usize,
+}
 
-pub fn check_ast(ast: &Ast, _ctx: &LintContext) -> Option<Diagnostic> {
+impl Default for Options {
+    /// McCabe's original limit, which is also ruff's default `max-complexity`.
+    fn default() -> Self {
+        Self { max_complexity: 10 }
+    }
+}
+
+pub fn check_ast(ast: &Ast, ctx: &LintContext) -> Option<Diagnostic> {
+    let max_complexity = ctx.options.complex_function.max_complexity;
+
     let Ast::Function(function) = ast else {
         return None;
     };
@@ -25,14 +37,14 @@ pub fn check_ast(ast: &Ast, _ctx: &LintContext) -> Option<Diagnostic> {
     let body = function.body.as_ref()?;
     let complexity = 1 + statement_branches(&body.stmts) + expression_branches(&body.stmts);
 
-    if complexity <= MAX_COMPLEXITY {
+    if complexity <= max_complexity {
         return None;
     }
 
     Some(Diagnostic {
         rule: RULE,
         message: format!(
-            "`{}` has a cyclomatic complexity of {complexity}, more than {MAX_COMPLEXITY}",
+            "`{}` has a cyclomatic complexity of {complexity}, more than {max_complexity}",
             function.name.node
         ),
         span: function.name.span,
@@ -122,8 +134,9 @@ fn expression_branches(stmts: &[Stmt]) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use super::RULE;
-    use crate::test_support::lint_rules;
+    use super::{Options, RULE};
+    use crate::rules::RuleOptions;
+    use crate::test_support::{lint_rules, lint_rules_with};
 
     /// The complexity of `body` as the body of a function, when it's over the limit.
     fn complexity(body: &str) -> Option<String> {
@@ -138,6 +151,23 @@ mod tests {
     /// Nine `if`s, which with the starting 1 is right at the limit.
     const AT_LIMIT: &str = "if (a) {} if (a) {} if (a) {} if (a) {} if (a) {} \
                             if (a) {} if (a) {} if (a) {} if (a) {}";
+
+    #[test]
+    fn uses_the_configured_limit() {
+        let options = RuleOptions {
+            complex_function: Options { max_complexity: 2 },
+            ..RuleOptions::default()
+        };
+
+        let findings = lint_rules_with("function f() { if (a && b) {} }", &[RULE], &options);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(
+            findings[0].message,
+            "`f` has a cyclomatic complexity of 3, more than 2"
+        );
+
+        assert!(lint_rules_with("function f() { if (a) {} }", &[RULE], &options).is_empty());
+    }
 
     #[test]
     fn flags_the_example_from_the_docs() {

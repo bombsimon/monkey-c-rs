@@ -12,6 +12,7 @@ use crate::{Diagnostic, rules};
 /// and the class and function the node is in.
 pub struct LintContext<'a> {
     pub source: &'a str,
+    pub(crate) options: &'a rules::RuleOptions,
     pub(crate) class: Option<&'a ClassMembers<'a>>,
     pub(crate) function: Option<&'a FunctionDecl>,
     pub(crate) locals: Option<&'a FunctionLocals<'a>>,
@@ -84,6 +85,7 @@ pub fn walk(ast: &Ast, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
             let members = ClassMembers::collect(decl);
             let class_ctx = LintContext {
                 source: ctx.source,
+                options: ctx.options,
                 class: Some(&members),
                 function: None,
                 locals: None,
@@ -97,6 +99,7 @@ pub fn walk(ast: &Ast, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
             let locals = FunctionLocals::collect(decl);
             let function_ctx = LintContext {
                 source: ctx.source,
+                options: ctx.options,
                 class: ctx.class,
                 function: Some(decl),
                 locals: Some(&locals),

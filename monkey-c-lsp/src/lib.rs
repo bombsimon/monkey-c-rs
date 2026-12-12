@@ -15,6 +15,7 @@ mod position;
 mod uri;
 
 use monkey_c_config::ConfigSource;
+use monkey_c_linter::rules::RuleOptions;
 use monkey_c_linter::suppression;
 
 use std::collections::HashMap;
@@ -179,7 +180,8 @@ fn publish(
         return send_diagnostics(connection, uri, Vec::new());
     }
 
-    let diagnostics = analysis::diagnostics(text, settings.rule_filter(&uri));
+    let diagnostics =
+        analysis::diagnostics(text, &settings.lint.options, settings.rule_filter(&uri));
 
     send_diagnostics(connection, uri, diagnostics)
 }
@@ -279,7 +281,8 @@ fn code_actions(
         return Vec::new();
     }
 
-    let Some((output, findings)) = analysis::lints(text, settings.rule_filter(uri)) else {
+    let options = &settings.lint.options;
+    let Some((output, findings)) = analysis::lints(text, options, settings.rule_filter(uri)) else {
         return Vec::new();
     };
 
@@ -323,8 +326,14 @@ fn code_actions(
     }
 
     if kind_permitted(only, &CodeActionKind::SourceFixAll)
-        && let Some(action) =
-            fix_all_action(uri, text, &mapper, findings, settings.rule_filter(uri))
+        && let Some(action) = fix_all_action(
+            uri,
+            text,
+            &mapper,
+            findings,
+            options,
+            settings.rule_filter(uri),
+        )
     {
         actions.push(action);
     }
@@ -368,11 +377,17 @@ fn fix_all_action(
     text: &str,
     mapper: &PositionMapper,
     findings: Vec<monkey_c_linter::Diagnostic>,
+    options: &RuleOptions,
     selected: impl Fn(&str) -> bool,
 ) -> Option<CodeActionResponse> {
-    let fixed =
-        monkey_c_linter::fix_until_stable(text, findings, selected, monkey_c_linter::Fix::is_safe)
-            .source;
+    let fixed = monkey_c_linter::fix_until_stable(
+        text,
+        findings,
+        options,
+        selected,
+        monkey_c_linter::Fix::is_safe,
+    )
+    .source;
 
     if fixed == text {
         return None;
@@ -497,11 +512,12 @@ mod tests {
     fn fix_all_applies_a_fix_inside_one_it_overlapped() {
         let uri: Uri = serde_json::from_value(serde_json::json!("file:///a.mc")).expect("uri");
         let text = "function f(a, b, x) {\n    if (a) {\n        if (b) {\n            x = x + 2;\n        }\n    }\n    return x;\n}\n";
-        let (_, findings) = analysis::lints(text, |_| true).expect("parses");
+        let options = RuleOptions::default();
+        let (_, findings) = analysis::lints(text, &options, |_| true).expect("parses");
         let mapper = PositionMapper::new(text);
 
         let Some(CodeActionResponse::CodeAction(action)) =
-            fix_all_action(&uri, text, &mapper, findings, |_| true)
+            fix_all_action(&uri, text, &mapper, findings, &options, |_| true)
         else {
             panic!("a fix-all action");
         };

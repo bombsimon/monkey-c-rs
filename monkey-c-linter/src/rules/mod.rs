@@ -27,6 +27,13 @@ pub mod unused_ignore;
 pub mod unused_private_function;
 pub mod unused_variable;
 
+/// The settings of the rules that take any, each under its rule's name.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct RuleOptions {
+    pub complex_function: complex_function::Options,
+    pub too_many_arguments: too_many_arguments::Options,
+}
+
 /// A lint rule as presented to users, in `--list-rules` and in the rule documentation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Rule {
@@ -69,7 +76,7 @@ pub const ALL: &[Rule] = &[
     },
     Rule {
         name: complex_function::RULE,
-        summary: "A function with a cyclomatic complexity over 10",
+        summary: "A function with a high cyclomatic complexity",
         fix: FixAvailability::None,
         enabled_by_default: false,
     },

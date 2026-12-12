@@ -41,6 +41,12 @@ unsafe-fixes = false
 [lint.per-file-ignores]
 # "tests/**" = ["naming-convention"]
 
+[lint.complex-function]
+max-complexity = 10
+
+[lint.too-many-arguments]
+max-parameters = 7
+
 [files]
 exclude = []
 respect-gitignore = true
@@ -327,6 +333,35 @@ rules. Uses the same globs as `exclude`, relative to `rafiki.toml`.
 ```
 
 - **Default:** `{}`
+
+## `[lint.<rule>]`
+
+Settings for one rule, in a table named after it. They apply whenever the rule
+runs, so setting one doesn't turn an off-by-default rule on.
+
+### `complex-function` `max-complexity`
+
+The highest [cyclomatic complexity](../../linter/rules/complex-function) a
+function can have before it's flagged, the same as `ruff`'s `max-complexity`.
+
+```toml
+[lint.complex-function]
+max-complexity = 15
+```
+
+- **Default:** `10`
+
+### `too-many-arguments` `max-parameters`
+
+The most parameters a function can have before it's flagged, like `ruff`'s
+`max-args` and `clippy`'s `too-many-arguments-threshold`.
+
+```toml
+[lint.too-many-arguments]
+max-parameters = 5
+```
+
+- **Default:** `7`
 
 ## `[files]`
 
