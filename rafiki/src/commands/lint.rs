@@ -2,7 +2,9 @@
 
 use ariadne::{Color, Fmt, Label, Report, ReportKind, Source};
 use monkey_c_config::{FilesSettings, LintSettings, PathRules};
-use monkey_c_linter::{Diagnostic, Fix, apply_fixes, lint_selected, rules};
+use monkey_c_linter::{
+    Diagnostic, Fix, FixStop, MAX_FIX_PASSES, fix_until_stable, lint_selected, rules,
+};
 
 use std::fs;
 use std::io;
@@ -103,18 +105,19 @@ fn lint_target(
     // Fixing is meaningless for stdin: there is no file to rewrite, so the
     // findings are reported instead.
     let (source, findings) = if let (true, Target::File(path)) = (fix, target) {
-        let fixes = initial_findings
-            .iter()
-            .filter_map(|f| f.fix.as_ref())
-            .filter(|fix| unsafe_fixes || fix.is_safe());
-        let fixed = apply_fixes(&source, fixes);
-        if fixed != source {
-            fs::write(path, &fixed)?;
+        let outcome = fix_until_stable(&source, initial_findings, selected, |fix| {
+            unsafe_fixes || fix.is_safe()
+        });
+
+        if outcome.source != source {
+            fs::write(path, &outcome.source)?;
         }
 
-        let remaining = self::findings(&fixed, selected, &label, renderer)?;
+        if let Some(stop) = outcome.stopped {
+            eprintln!("{label}: {}", stop_message(stop));
+        }
 
-        (fixed, remaining)
+        (outcome.source, outcome.remaining)
     } else {
         (source, initial_findings)
     };
@@ -162,6 +165,22 @@ fn render_finding(file: &str, source: &Source<&str>, finding: &Diagnostic, rende
         .finish()
         .eprint((file, source))
         .expect("ariadne write to stderr");
+}
+
+/// Either way a rule's fix is wrong, so the user is asked to report it.
+fn stop_message(stop: FixStop) -> String {
+    let problem = match stop {
+        FixStop::PassLimit => format!("fixes still changed the code after {MAX_FIX_PASSES} passes"),
+        FixStop::BrokeParse => {
+            "a fix produced code that doesn't parse, so the fixes from that pass were left out"
+                .to_string()
+        }
+    };
+
+    format!(
+        "{problem}. This is a bug in rafiki, please report it at {}/issues",
+        env!("CARGO_PKG_REPOSITORY")
+    )
 }
 
 /// The `fix:` note for a finding. A fix's first non-empty replacement is the

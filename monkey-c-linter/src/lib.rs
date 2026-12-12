@@ -19,6 +19,7 @@
 mod blocks;
 mod class_members;
 mod comments;
+mod fixing;
 mod flow;
 mod function_locals;
 pub mod rules;
@@ -33,6 +34,8 @@ use monkey_c_parser::parser::ParseOutput;
 
 use crate::suppression::Suppressions;
 use crate::visit::LintContext;
+
+pub use crate::fixing::{FixOutcome, FixStop, MAX_FIX_PASSES, fix_until_stable};
 
 /// A finding of one rule.
 #[derive(Debug, Clone, PartialEq)]

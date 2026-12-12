@@ -323,7 +323,8 @@ fn code_actions(
     }
 
     if kind_permitted(only, &CodeActionKind::SourceFixAll)
-        && let Some(action) = fix_all_action(uri, text, &mapper, &findings)
+        && let Some(action) =
+            fix_all_action(uri, text, &mapper, findings, settings.rule_filter(uri))
     {
         actions.push(action);
     }
@@ -358,28 +359,21 @@ fn quick_fix(
     })
 }
 
-/// A `source.fixAll` action applying every safe fix at once, or `None` when
-/// nothing has one. Delegates to the linter's `apply_fixes` (which
-/// drops overlapping fixes so the result is well-formed) and emits it as a
-/// single whole-document edit — nested fixes that were skipped resolve on the
-/// next run, matching the CLI's `--fix`.
+/// A `source.fixAll` action applying every safe fix, or `None` when nothing has one. Like the
+/// CLI's `--fix`, it lints and fixes again until nothing changes, so fixes that overlapped or
+/// that only show up after another fix are applied too, and sends the result as a single
+/// whole-document edit.
 fn fix_all_action(
     uri: &Uri,
     text: &str,
     mapper: &PositionMapper,
-    findings: &[monkey_c_linter::Diagnostic],
+    findings: Vec<monkey_c_linter::Diagnostic>,
+    selected: impl Fn(&str) -> bool,
 ) -> Option<CodeActionResponse> {
-    let fixes: Vec<_> = findings
-        .iter()
-        .filter_map(|finding| finding.fix.as_ref())
-        .filter(|fix| fix.is_safe())
-        .collect();
+    let fixed =
+        monkey_c_linter::fix_until_stable(text, findings, selected, monkey_c_linter::Fix::is_safe)
+            .source;
 
-    if fixes.is_empty() {
-        return None;
-    }
-
-    let fixed = monkey_c_linter::apply_fixes(text, fixes);
     if fixed == text {
         return None;
     }
@@ -497,6 +491,26 @@ mod tests {
 
     fn quick_fix_titles(text: &str, line: u32) -> Vec<String> {
         action_titles(text, line, "quickfix")
+    }
+
+    #[test]
+    fn fix_all_applies_a_fix_inside_one_it_overlapped() {
+        let uri: Uri = serde_json::from_value(serde_json::json!("file:///a.mc")).expect("uri");
+        let text = "function f(a, b, x) {\n    if (a) {\n        if (b) {\n            x = x + 2;\n        }\n    }\n    return x;\n}\n";
+        let (_, findings) = analysis::lints(text, |_| true).expect("parses");
+        let mapper = PositionMapper::new(text);
+
+        let Some(CodeActionResponse::CodeAction(action)) =
+            fix_all_action(&uri, text, &mapper, findings, |_| true)
+        else {
+            panic!("a fix-all action");
+        };
+        let changes = action.edit.and_then(|edit| edit.changes).expect("changes");
+
+        assert_eq!(
+            changes[&uri][0].new_text,
+            "function f(a, b, x) {\n    if (a && b) {\n            x += 2;\n        }\n    return x;\n}\n"
+        );
     }
 
     #[test]
