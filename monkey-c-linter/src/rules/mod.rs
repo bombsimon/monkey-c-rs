@@ -17,6 +17,7 @@ pub mod redundant_else;
 pub mod self_assignment;
 pub mod string_equality;
 pub mod super_initializer_call;
+pub mod too_many_arguments;
 pub mod unreachable_code;
 pub mod unused_ignore;
 pub mod unused_private_function;
@@ -154,6 +155,12 @@ pub const ALL: &[Rule] = &[
     Rule {
         name: super_initializer_call::RULE,
         summary: "An `initialize` that doesn't call the parent's",
+        fix: FixAvailability::None,
+        enabled_by_default: true,
+    },
+    Rule {
+        name: too_many_arguments::RULE,
+        summary: "A function with more than 7 parameters",
         fix: FixAvailability::None,
         enabled_by_default: true,
     },
