@@ -14,8 +14,9 @@
 //!
 //! The fix is unsafe, since without types the operand may not be a `Boolean`: when `x` is `null`,
 //! `x == false` is false but `!x` is true.
-use monkey_c_parser::ast::{BinaryOperator, Expr, LiteralValue};
+use monkey_c_parser::ast::{BinaryOperator, Expr};
 
+use crate::expressions::{bool_literal, negated};
 use crate::snippet::quotable;
 use crate::visit::LintContext;
 use crate::{Diagnostic, Fix};
@@ -47,12 +48,10 @@ pub fn check_expr(expr: &Expr, ctx: &LintContext) -> Option<Diagnostic> {
 
     let operand_text = ctx.expr_text(operand);
 
-    let replacement = if !negate {
-        operand_text.to_string()
-    } else if needs_parens_under_not(operand) {
-        format!("!({operand_text})")
+    let replacement = if negate {
+        negated(operand, operand_text)
     } else {
-        format!("!{operand_text}")
+        operand_text.to_string()
     };
 
     let full = ctx.text(binary.span);
@@ -67,27 +66,6 @@ pub fn check_expr(expr: &Expr, ctx: &LintContext) -> Option<Diagnostic> {
     Some(
         Diagnostic::new(RULE, message, binary.span)
             .with_fix(Fix::single(binary.span, replacement).into_unsafe()),
-    )
-}
-
-fn bool_literal(expr: &Expr) -> Option<bool> {
-    match expr {
-        Expr::Lit(lit) => match lit.value {
-            LiteralValue::Boolean(value) => Some(value),
-            _ => None,
-        },
-        _ => None,
-    }
-}
-
-/// Unary `!` binds tighter than every binary operator and than `?:`, so an
-/// operand that is itself one of those needs parentheses to keep its original
-/// grouping once negated. Anything already atomic — an identifier, call, member
-/// access, an existing parenthesised group — does not.
-pub(crate) fn needs_parens_under_not(expr: &Expr) -> bool {
-    matches!(
-        expr,
-        Expr::Binary(_) | Expr::Ternary(_) | Expr::Assign(_) | Expr::TypeCast(_)
     )
 }
 

@@ -20,10 +20,10 @@
 //! what `!` does to a value without types, and in a ternary, which is how a value is turned into a
 //! `Boolean` on purpose.
 use monkey_c_parser::ast::{
-    BinaryOperator, BlockStmt, ElseBranch, Expr, IfStmt, LiteralValue, Span, Stmt, UnaryOperator,
+    BinaryOperator, BlockStmt, ElseBranch, Expr, IfStmt, Span, Stmt, UnaryOperator,
 };
 
-use crate::rules::bool_comparison::needs_parens_under_not;
+use crate::expressions::{bool_literal, negated};
 use crate::snippet::quotable;
 use crate::visit::LintContext;
 use crate::{Diagnostic, Fix, comments};
@@ -135,12 +135,10 @@ fn fix(span: Span, condition: &Span, replacement: String, ctx: &LintContext) -> 
 fn condition_text(condition: &Expr, negate: bool, ctx: &LintContext) -> String {
     let text = ctx.expr_text(condition);
 
-    if !negate {
-        text.to_string()
-    } else if needs_parens_under_not(condition) {
-        format!("!({text})")
+    if negate {
+        negated(condition, text)
     } else {
-        format!("!{text}")
+        text.to_string()
     }
 }
 
@@ -155,16 +153,6 @@ fn returned_bool(block: &BlockStmt) -> Option<bool> {
 
 fn bool_value(expr: Option<&Expr>) -> Option<bool> {
     bool_literal(expr?)
-}
-
-fn bool_literal(expr: &Expr) -> Option<bool> {
-    match expr {
-        Expr::Lit(lit) => match lit.value {
-            LiteralValue::Boolean(value) => Some(value),
-            _ => None,
-        },
-        _ => None,
-    }
 }
 
 /// Whether `expr` is always a `Boolean`. `&&` and `||` return one of their operands, so they only

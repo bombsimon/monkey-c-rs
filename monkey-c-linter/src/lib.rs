@@ -22,6 +22,7 @@
 mod blocks;
 mod class_members;
 mod comments;
+mod expressions;
 mod fixing;
 mod flow;
 mod function_locals;
