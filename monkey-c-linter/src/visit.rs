@@ -37,6 +37,7 @@ fn dispatch_expr(
 /// Called once with the file's top-level declarations, for rules about the whole file.
 fn dispatch_document(nodes: &[Ast], ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
     diags.extend(rules::one_class_per_file::check_document(nodes, ctx));
+    diags.extend(rules::unused_using::check_document(nodes, ctx));
 }
 
 fn dispatch_ast(ast: &Ast, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {

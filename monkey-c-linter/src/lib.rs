@@ -21,6 +21,7 @@ mod class_members;
 mod comments;
 mod flow;
 mod function_locals;
+mod lines;
 pub mod rules;
 mod structural;
 pub mod suppression;
