@@ -62,7 +62,8 @@ or to run only a few, use [`enable` and `disable`](../configuration/settings#lin
 in `rafiki.toml` or the matching flags. `enable = ["all"]` runs every rule.
 
 ```sh
-rafiki lint --disable one-class-per-file
+rafiki lint --extend-enable naming-convention
+rafiki lint --disable too-many-arguments
 rafiki lint --list-rules
 ```
 

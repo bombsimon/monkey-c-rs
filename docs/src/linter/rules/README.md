@@ -25,10 +25,10 @@ what the code does, and only run with
 | [`invalid-directive`](./invalid-directive)             | A `rafiki:` comment that isn't a valid directive                  | None   | On      |
 | [`lang-format-arguments`](./lang-format-arguments)     | A `Lang.format` call whose placeholders don't match its arguments | None   | On      |
 | [`local-shadows-member`](./local-shadows-member)       | A local with the same name as a member that's never set           | None   | On      |
-| [`naming-convention`](./naming-convention)             | Names that don't follow Garmin's coding conventions               | None   | On      |
+| [`naming-convention`](./naming-convention)             | Names that don't follow Garmin's coding conventions               | None   | Off     |
 | [`needless-bool`](./needless-bool)                     | Returning `true` or `false` from a condition                      | Unsafe | On      |
 | [`negated-comparison`](./negated-comparison)           | `!(a == b)` instead of `a != b`                                   | Safe   | On      |
-| [`one-class-per-file`](./one-class-per-file)           | More than one class in a file                                     | None   | On      |
+| [`one-class-per-file`](./one-class-per-file)           | More than one class in a file                                     | None   | Off     |
 | [`redundant-else`](./redundant-else)                   | An `else` after branches that all exit                            | Safe   | On      |
 | [`self-assignment`](./self-assignment)                 | Assigning a variable to itself                                    | None   | On      |
 | [`string-equality`](./string-equality)                 | Comparing a String with `==` or `!=`                              | Unsafe | On      |

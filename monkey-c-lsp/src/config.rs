@@ -251,10 +251,10 @@ mod tests {
 
     #[test]
     fn lint_selection_is_loaded_from_the_file() {
-        let (_dir, path) = project("[lint]\ndisable = [\"naming-convention\"]\n");
+        let (_dir, path) = project("[lint]\ndisable = [\"compound-assignment\"]\n");
         let (settings, warnings) = resolve(&ConfigSource::File(path), &json!({}));
 
-        assert!(!settings.lint.selects("naming-convention"));
+        assert!(!settings.lint.selects("compound-assignment"));
         assert!(settings.lint.selects("bool-comparison"));
         assert!(warnings.is_empty());
     }
@@ -264,7 +264,7 @@ mod tests {
         let (_dir, path) = project("[lint]\nenable = [\"not-a-rule\"]\n");
         let (settings, warnings) = resolve(&ConfigSource::File(path), &json!({}));
 
-        assert!(settings.lint.selects("naming-convention"));
+        assert!(settings.lint.selects("compound-assignment"));
         assert_eq!(warnings.len(), 1);
         assert!(warnings[0].contains("not-a-rule"));
     }
@@ -286,7 +286,7 @@ mod tests {
         let (dir, _path) = project(
             r#"
 [lint]
-disable = ["naming-convention"]
+disable = ["compound-assignment"]
 
 [lint.per-file-ignores]
 "tests/**" = ["naming-conventon", "bool-comparison"]
@@ -296,7 +296,7 @@ disable = ["naming-convention"]
         let test_file = settings.rule_filter(&uri(&dir.path().join("tests/A.mc")));
 
         assert_eq!(warnings.len(), 1);
-        assert!(!settings.lint.selects("naming-convention"));
+        assert!(!settings.lint.selects("compound-assignment"));
         assert!(!test_file("bool-comparison"));
     }
 

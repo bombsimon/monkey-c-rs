@@ -82,9 +82,9 @@ mod tests {
 
     #[test]
     fn disabled_lints_are_not_published_or_offered_as_actions() {
-        let text = "class Foo_bar {\n}\n";
+        let text = "function f() {\n    a = a + 1;\n}\n";
         let settings = LintSettings {
-            disable: vec!["naming-convention".to_string()],
+            disable: vec!["compound-assignment".to_string()],
             ..LintSettings::default()
         };
 

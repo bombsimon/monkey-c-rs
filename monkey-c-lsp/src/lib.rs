@@ -525,11 +525,11 @@ mod tests {
 
     #[test]
     fn offers_to_ignore_a_finding_without_a_fix() {
-        let text = "function Foo() {}\n";
+        let text = "function f(a, b, c, d, e, f, g, h) {}\n";
 
         assert_eq!(
             quick_fix_titles(text, 0),
-            vec!["Ignore `naming-convention` with a comment"]
+            vec!["Ignore `too-many-arguments` with a comment"]
         );
     }
 

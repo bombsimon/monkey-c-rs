@@ -137,7 +137,7 @@ pub const ALL: &[Rule] = &[
         name: naming_convention::RULE,
         summary: "Names that don't follow Garmin's coding conventions",
         fix: FixAvailability::None,
-        enabled_by_default: true,
+        enabled_by_default: false,
     },
     Rule {
         name: needless_bool::RULE,
@@ -155,7 +155,7 @@ pub const ALL: &[Rule] = &[
         name: one_class_per_file::RULE,
         summary: "More than one class in a file",
         fix: FixAvailability::None,
-        enabled_by_default: true,
+        enabled_by_default: false,
     },
     Rule {
         name: redundant_else::RULE,

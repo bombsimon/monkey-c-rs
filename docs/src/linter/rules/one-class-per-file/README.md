@@ -3,6 +3,10 @@
 Flags a file with more than one class, following Garmin's
 [Monkey C coding conventions][conventions].
 
+This rule is off by default, since keeping a view and its delegate in one file
+is common, even in Garmin's own samples. Turn it on with
+[`extend-enable`](../../../configuration/settings#extend-enable).
+
 ## Why
 
 With one class per file, the file name tells you where to find a class. A second
