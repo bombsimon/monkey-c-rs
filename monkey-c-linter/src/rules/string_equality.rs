@@ -11,6 +11,7 @@
 //! for `!=`, to comparing the text, even though that's the only thing the code could have meant.
 use monkey_c_parser::ast::{BinaryOperator, Expr, LiteralValue};
 
+use crate::snippet::quotable;
 use crate::visit::LintContext;
 use crate::{Diagnostic, Fix};
 
@@ -44,13 +45,20 @@ pub fn check_expr(expr: &Expr, ctx: &LintContext) -> Option<Diagnostic> {
     let operand_text = source_text(operand, ctx);
     let negation = if negate { "!" } else { "" };
     let replacement = format!("{negation}{literal_text}.equals({operand_text})");
-    let full = ctx.source[binary.span.start..binary.span.end].trim();
+    let full = &ctx.source[binary.span.start..binary.span.end];
+    let message = match (quotable(full), quotable(&replacement)) {
+        (Some(full), Some(replacement)) => {
+            format!("`{full}` compares a String by reference and is {outcome}, use `{replacement}`")
+        }
+        _ => format!(
+            "this `{}` compares a String by reference and is {outcome}, use `equals()`",
+            binary.operator.as_str()
+        ),
+    };
 
     Some(Diagnostic {
         rule: RULE,
-        message: format!(
-            "`{full}` compares a String by reference and is {outcome}, use `{replacement}`"
-        ),
+        message,
         span: binary.span,
         fix: Some(Fix::single(binary.span, replacement).into_unsafe()),
     })

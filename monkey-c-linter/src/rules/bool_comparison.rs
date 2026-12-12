@@ -16,6 +16,7 @@
 //! `x == false` is false but `!x` is true.
 use monkey_c_parser::ast::{BinaryOperator, Expr, LiteralValue};
 
+use crate::snippet::quotable;
 use crate::visit::LintContext;
 use crate::{Diagnostic, Fix};
 
@@ -55,13 +56,18 @@ pub fn check_expr(expr: &Expr, ctx: &LintContext) -> Option<Diagnostic> {
         format!("!{operand_text}")
     };
 
-    let full = ctx.source[binary.span.start..binary.span.end].trim();
+    let full = &ctx.source[binary.span.start..binary.span.end];
+    let message = match (quotable(full), quotable(&replacement)) {
+        (Some(full), Some(replacement)) => {
+            format!("comparison to boolean literal — `{full}` can be written as `{replacement}`")
+        }
+        _ if negate => "comparison to boolean literal — negate the value instead".to_string(),
+        _ => "comparison to boolean literal — use the value itself".to_string(),
+    };
 
     Some(Diagnostic {
         rule: RULE,
-        message: format!(
-            "comparison to boolean literal — `{full}` can be written as `{replacement}`"
-        ),
+        message,
         span: binary.span,
         fix: Some(Fix::single(binary.span, replacement).into_unsafe()),
     })

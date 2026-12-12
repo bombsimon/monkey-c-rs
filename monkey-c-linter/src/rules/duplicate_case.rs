@@ -18,6 +18,7 @@
 use monkey_c_parser::ast::{CaseLabel, SwitchCase, SwitchStmt};
 
 use crate::Diagnostic;
+use crate::snippet::quotable;
 use crate::structural::{expr_eq, is_pure, type_eq};
 use crate::visit::LintContext;
 
@@ -45,13 +46,12 @@ pub fn check_switch(switch: &SwitchStmt, ctx: &LintContext) -> Vec<Diagnostic> {
 }
 
 fn diagnostic(case: &SwitchCase, ctx: &LintContext) -> Diagnostic {
-    let label_text = ctx.source[case.label_span.start..case.label_span.end].trim();
+    let label = quotable(&ctx.source[case.label_span.start..case.label_span.end])
+        .map_or_else(|| "this label".to_string(), |label| format!("`{label}`"));
 
     Diagnostic {
         rule: RULE,
-        message: format!(
-            "`{label_text}` repeats an earlier label in this `switch` and never matches"
-        ),
+        message: format!("{label} repeats an earlier label in this `switch` and never matches"),
         span: case.label_span,
         fix: None,
     }

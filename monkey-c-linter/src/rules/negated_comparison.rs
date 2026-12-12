@@ -10,6 +10,7 @@
 //! `x == !(a == b)` becomes `x == (a != b)` rather than regrouping.
 use monkey_c_parser::ast::{BinaryExpr, BinaryOperator, Expr, Span, UnaryOperator};
 
+use crate::snippet::quotable;
 use crate::visit::LintContext;
 use crate::{Diagnostic, Edit, Fix};
 
@@ -43,11 +44,19 @@ pub fn check_expr(expr: &Expr, parent: Option<&Expr>, ctx: &LintContext) -> Opti
     let left = source_text(&binary.left, ctx);
     let right = source_text(&binary.right, ctx);
     let suggestion = format!("{left} {} {right}", flipped.as_str());
-    let full = ctx.source[unary.span.start..unary.span.end].trim();
+    let full = &ctx.source[unary.span.start..unary.span.end];
+    let message = match (quotable(full), quotable(&suggestion)) {
+        (Some(full), Some(suggestion)) => format!("`{full}` can be written as `{suggestion}`"),
+        _ => format!(
+            "this negated `{}` can be written as `{}`",
+            binary.operator.as_str(),
+            flipped.as_str()
+        ),
+    };
 
     Some(Diagnostic {
         rule: RULE,
-        message: format!("`{full}` can be written as `{suggestion}`"),
+        message,
         span: unary.span,
         fix: fix(unary.span, paren.span, binary, flipped, parent, ctx),
     })

@@ -22,6 +22,7 @@ mod comments;
 mod flow;
 mod function_locals;
 pub mod rules;
+mod snippet;
 mod structural;
 pub mod suppression;
 mod traverse;

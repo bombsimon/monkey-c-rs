@@ -24,6 +24,7 @@ use monkey_c_parser::ast::{
 };
 
 use crate::rules::bool_comparison::needs_parens_under_not;
+use crate::snippet::quotable;
 use crate::visit::LintContext;
 use crate::{Diagnostic, Fix};
 
@@ -78,11 +79,17 @@ pub fn check_expr(expr: &Expr, ctx: &LintContext) -> Option<Diagnostic> {
 
     let condition = &ternary.condition;
     let replacement = condition_text(condition, !then_value, ctx);
-    let full = ctx.source[ternary.span.start..ternary.span.end].trim();
+    let full = &ctx.source[ternary.span.start..ternary.span.end];
+    let message = match (quotable(full), quotable(&replacement)) {
+        (Some(full), Some(replacement)) => format!("`{full}` can be written as `{replacement}`"),
+        _ => "this ternary returns `true` or `false` from its condition and can be just the \
+              condition"
+            .to_string(),
+    };
 
     Some(Diagnostic {
         rule: RULE,
-        message: format!("`{full}` can be written as `{replacement}`"),
+        message,
         span: ternary.span,
         fix: fix(ternary.span, condition.span(), replacement, ctx),
     })
@@ -102,9 +109,13 @@ fn check_if(if_stmt: &IfStmt, span: Span, negate: bool, ctx: &LintContext) -> Op
 
     Some(Diagnostic {
         rule: RULE,
-        message: format!(
-            "this `if` returns a `Boolean` from its condition and can be `{replacement}`"
-        ),
+        message: match quotable(&replacement) {
+            Some(replacement) => format!(
+                "this `if` returns a `Boolean` from its condition and can be `{replacement}`"
+            ),
+            None => "this `if` returns a `Boolean` from its condition and can return it directly"
+                .to_string(),
+        },
         span,
         fix: if boolean {
             fix
@@ -248,6 +259,34 @@ mod tests {
         ] {
             assert_eq!(fixed_body(body), expected, "{body}");
         }
+    }
+
+    #[test]
+    fn quotes_short_code_in_the_message() {
+        let findings = lint_rules("function f() { return a > b ? true : false; }", &[RULE]);
+
+        assert_eq!(
+            findings[0].message,
+            "`a > b ? true : false` can be written as `a > b`"
+        );
+    }
+
+    #[test]
+    fn leaves_code_over_several_lines_out_of_the_message() {
+        let src = "function f() {
+    var ok = (elapsed >= 300 || elapsed < 0
+        || count > 1000) ? true : false;
+    return ok;
+}
+";
+        let findings = lint_rules(src, &[RULE]);
+
+        assert_eq!(
+            findings[0].message,
+            "this ternary returns `true` or `false` from its condition and can be just the \
+             condition"
+        );
+        assert!(findings[0].fix.is_some());
     }
 
     #[test]
