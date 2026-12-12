@@ -45,6 +45,7 @@ fn dispatch_ast(ast: &Ast, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
     diags.extend(rules::complex_function::check_ast(ast, ctx));
     diags.extend(rules::too_many_arguments::check_ast(ast, ctx));
     diags.extend(rules::local_shadows_member::check_ast(ast, ctx));
+    diags.extend(rules::missing_type_annotation::check_ast(ast, ctx));
     diags.extend(rules::unused_private_function::check_ast(ast, ctx));
 }
 

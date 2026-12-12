@@ -658,8 +658,16 @@ fn collect_if(s: &IfStmt, spans: &mut Vec<Span>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{apply_fixes, lint};
+    use crate::{apply_fixes, lint_selected};
     use monkey_c_parser::parser::Parser;
+
+    /// The findings `rafiki lint` reports with no rules chosen, so a rule that's off by default
+    /// doesn't show up in examples written for others.
+    fn lint(output: &ParseOutput, source: &str) -> Vec<Diagnostic> {
+        lint_selected(output, source, |name| {
+            rules::find(name).is_none_or(|rule| rule.enabled_by_default)
+        })
+    }
 
     fn comment(text: &str) -> CommentStmt {
         CommentStmt {
@@ -1040,7 +1048,7 @@ var a = 1; // rafiki: ignore[compound-assignment]
     #[test]
     fn does_not_report_rules_that_are_not_selected() {
         let src = r#"
-var a = 1; // rafiki: ignore[compound-assignment]
+var a as Number = 1; // rafiki: ignore[compound-assignment]
 "#;
         let output = Parser::new(src).parse().expect("parse");
 
@@ -1052,7 +1060,7 @@ var a = 1; // rafiki: ignore[compound-assignment]
     #[test]
     fn unused_ignore_can_be_turned_off() {
         let src = r#"
-var a = 1; // rafiki: ignore[compound-assignment]
+var a as Number = 1; // rafiki: ignore[compound-assignment]
 "#;
         let output = Parser::new(src).parse().expect("parse");
 

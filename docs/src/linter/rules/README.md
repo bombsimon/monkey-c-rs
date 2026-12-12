@@ -24,6 +24,7 @@ what the code does, and only run with
 | [`ifs-same-cond`](./ifs-same-cond)                     | Two branches of an `if` chain with the same condition        | None   | On      |
 | [`invalid-directive`](./invalid-directive)             | A `rafiki:` comment that isn't a valid directive             | None   | On      |
 | [`local-shadows-member`](./local-shadows-member)       | A local with the same name as a member that's never set      | None   | On      |
+| [`missing-type-annotation`](./missing-type-annotation) | A parameter, return type or member variable without a type   | None   | Off     |
 | [`naming-convention`](./naming-convention)             | Names that don't follow Garmin's coding conventions          | None   | On      |
 | [`needless-bool`](./needless-bool)                     | Returning `true` or `false` from a condition                 | Unsafe | On      |
 | [`negated-comparison`](./negated-comparison)           | `!(a == b)` instead of `a != b`                              | Safe   | On      |
