@@ -20,7 +20,8 @@ the `else`, since it would be lost.
 
 ## What it leaves alone
 
-- A block with a comment, which says it's empty on purpose.
+- A block with a comment, which says it's empty on purpose. A
+  `rafiki: ignore` comment doesn't count as one.
 - Empty functions, since overriding an SDK callback like `onHide()` with
   nothing is common.
 - Empty loops, like `while (poll()) {}`.
