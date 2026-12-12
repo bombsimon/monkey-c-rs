@@ -8,6 +8,8 @@
 //! nested in modules are all tallied. Anything after the first class is
 //! flagged with a suggestion to move it to its own file. No auto-fix; the
 //! linter can't decide where the extra classes should go.
+//!
+//! Off by default, since a view and its delegate often share a file, even in Garmin's samples.
 use monkey_c_parser::ast::{Ast, ClassDecl, Span};
 
 use crate::Diagnostic;

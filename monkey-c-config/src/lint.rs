@@ -147,7 +147,7 @@ mod tests {
 
         let disabled = settings(&[], &["bool-comparison"]);
         assert!(!disabled.selects("bool-comparison"));
-        assert!(disabled.selects("naming-convention"));
+        assert!(disabled.selects("compound-assignment"));
 
         let both = settings(&["bool-comparison"], &["bool-comparison"]);
         assert!(!both.selects("bool-comparison"));

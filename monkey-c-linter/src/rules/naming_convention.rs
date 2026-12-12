@@ -14,6 +14,9 @@
 //!   enum must share a `<PREFIX>_` so call sites read as
 //!   `Color.COLOR_RED` rather than `Color.RED`.
 //!
+//! Off by default, since most projects pick their own names and would get a finding on almost
+//! every declaration.
+//!
 //! [conventions]: https://developer.garmin.com/connect-iq/monkey-c/coding-conventions/
 use convert_case::{Case, Casing};
 use monkey_c_parser::ast::{Ast, EnumDecl, FunctionDecl, Span, Stmt, VarDecl, Visibility};
