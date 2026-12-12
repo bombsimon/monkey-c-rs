@@ -41,33 +41,27 @@ pub fn check_expr(expr: &Expr, ctx: &LintContext) -> Option<Diagnostic> {
         return None;
     };
 
-    let literal_text = source_text(literal, ctx);
-    let operand_text = source_text(operand, ctx);
+    let literal_text = ctx.expr_text(literal);
+    let operand_text = ctx.expr_text(operand);
     let negation = if negate { "!" } else { "" };
     let replacement = format!("{negation}{literal_text}.equals({operand_text})");
-    let full = &ctx.source[binary.span.start..binary.span.end];
+    let full = ctx.text(binary.span);
     let message = match (quotable(full), quotable(&replacement)) {
         (Some(full), Some(replacement)) => {
-            format!("`{full}` compares a String by reference and is {outcome}, use `{replacement}`")
+            format!(
+                "`{full}` compares a `String` by reference and is {outcome}, use `{replacement}`"
+            )
         }
         _ => format!(
-            "this `{}` compares a String by reference and is {outcome}, use `equals()`",
+            "this `{}` compares a `String` by reference and is {outcome}, use `equals()`",
             binary.operator.as_str()
         ),
     };
 
-    Some(Diagnostic {
-        rule: RULE,
-        message,
-        span: binary.span,
-        fix: Some(Fix::single(binary.span, replacement).into_unsafe()),
-    })
-}
-
-fn source_text<'a>(expr: &Expr, ctx: &LintContext<'a>) -> &'a str {
-    let span = expr.span();
-
-    ctx.source[span.start..span.end].trim()
+    Some(
+        Diagnostic::new(RULE, message, binary.span)
+            .with_fix(Fix::single(binary.span, replacement).into_unsafe()),
+    )
 }
 
 fn is_string_literal(expr: &Expr) -> bool {
@@ -118,11 +112,11 @@ mod tests {
         for (expr, expected) in [
             (
                 r#"a == "x""#,
-                r#"`a == "x"` compares a String by reference and is never true, use `"x".equals(a)`"#,
+                r#"`a == "x"` compares a `String` by reference and is never true, use `"x".equals(a)`"#,
             ),
             (
                 r#"a != "x""#,
-                r#"`a != "x"` compares a String by reference and is always true, use `!"x".equals(a)`"#,
+                r#"`a != "x"` compares a `String` by reference and is always true, use `!"x".equals(a)`"#,
             ),
         ] {
             let src = format!("function f() {{ return {expr}; }}");

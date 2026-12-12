@@ -14,7 +14,7 @@
 use monkey_c_parser::ast::{ElseBranch, IfStmt, Span};
 
 use crate::visit::LintContext;
-use crate::{Diagnostic, Fix, blocks};
+use crate::{Diagnostic, Fix, blocks, comments};
 
 pub const RULE: &str = "empty-if-else";
 
@@ -22,21 +22,20 @@ pub const RULE: &str = "empty-if-else";
 pub fn check_if(if_stmt: &IfStmt, ctx: &LintContext) -> Vec<Diagnostic> {
     let mut diags = Vec::new();
 
-    if blocks::is_empty(&if_stmt.then_branch, ctx.source) {
-        diags.push(Diagnostic {
-            rule: RULE,
-            message: "this `if` block is empty".to_string(),
-            span: Span {
+    if blocks::is_empty(&if_stmt.then_branch, ctx) {
+        diags.push(Diagnostic::new(
+            RULE,
+            "this `if` block is empty",
+            Span {
                 start: if_stmt.span.start,
                 end: if_stmt.then_branch.span.end,
             },
-            fix: None,
-        });
+        ));
     }
 
     if let Some(ElseBranch::Block(block)) = &if_stmt.else_branch
         && let Some(else_start) = if_stmt.else_kw_start
-        && blocks::is_empty(block, ctx.source)
+        && blocks::is_empty(block, ctx)
     {
         let removed = Span {
             start: if_stmt.then_branch.span.end,
@@ -44,19 +43,20 @@ pub fn check_if(if_stmt: &IfStmt, ctx: &LintContext) -> Vec<Diagnostic> {
         };
 
         // A comment between the `if` block and the `else` would go with it.
-        let between = &ctx.source[removed.start..else_start];
-        let fix =
-            (!between.contains("//") && !between.contains("/*")).then(|| Fix::single(removed, ""));
+        let between = ctx.between(removed.start, else_start);
+        let fix = (!comments::contains_comment(between)).then(|| Fix::single(removed, ""));
 
-        diags.push(Diagnostic {
-            rule: RULE,
-            message: "this `else` block is empty and can be removed".to_string(),
-            span: Span {
-                start: else_start,
-                end: block.span.end,
-            },
-            fix,
-        });
+        diags.push(
+            Diagnostic::new(
+                RULE,
+                "this `else` block is empty and can be removed",
+                Span {
+                    start: else_start,
+                    end: block.span.end,
+                },
+            )
+            .with_fix(fix),
+        );
     }
 
     diags
@@ -64,13 +64,8 @@ pub fn check_if(if_stmt: &IfStmt, ctx: &LintContext) -> Vec<Diagnostic> {
 
 #[cfg(test)]
 mod tests {
-    use monkey_c_parser::parser::Parser;
-
     use super::RULE;
-    use crate::rules::unused_ignore;
-    use crate::suppression::ignore_fix;
-    use crate::test_support::{fix_rules, lint_rules};
-    use crate::{apply_fixes, lint};
+    use crate::test_support::{fix_rules, lint_rules, silenced};
 
     /// The source text of each finding in `src`.
     fn flagged(src: &str) -> Vec<&str> {
@@ -170,20 +165,10 @@ mod tests {
             "function f() {\n    if (a) {\n        g();\n    } else {\n    }\n}\n",
             "function f() {\n    if (a) {\n    } else {\n        g();\n    }\n}\n",
         ] {
-            let output = Parser::new(src).parse().expect("parse");
-            let finding = lint(&output, src)
-                .into_iter()
-                .find(|finding| finding.rule == RULE)
-                .expect("an empty block");
-            let fix = ignore_fix(&output, src, &finding).expect("can be ignored");
-            let ignored = apply_fixes(src, [&fix]);
+            let ignored = silenced(src, RULE);
 
             assert!(
                 ignored.contains("{ // rafiki: ignore[empty-if-else]"),
-                "{ignored}"
-            );
-            assert!(
-                lint_rules(&ignored, &[RULE, unused_ignore::RULE]).is_empty(),
                 "{ignored}"
             );
         }

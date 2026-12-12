@@ -12,12 +12,12 @@ rafiki lint
 ```
 
 ```text
-[bool-comparison] Warning: comparison to boolean literal — `isPm == true` can be written as `isPm`
+[bool-comparison] Warning: `isPm == true` can be written as `isPm`
    ╭─[ source/Clock.mc:4:21 ]
    │
  4 │     var afternoon = isPm == true;
    │                     ──────┬─────
-   │                           ╰─────── comparison to boolean literal — `isPm == true` can be written as `isPm`
+   │                           ╰─────── `isPm == true` can be written as `isPm`
    │
    │ Note: unsafe fix: replace with `isPm`
    │       apply it with `--fix --unsafe-fixes`

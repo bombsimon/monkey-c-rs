@@ -93,18 +93,16 @@ fn settle(
 #[cfg(test)]
 mod tests {
     use monkey_c_parser::ast::Span;
-    use monkey_c_parser::parser::Parser;
 
     use super::{FixStop, MAX_FIX_PASSES, fix_until_stable, settle};
     use crate::rules::RuleOptions;
-    use crate::{Diagnostic, Fix, lint};
+    use crate::test_support::lint_all;
+    use crate::{Diagnostic, Fix};
 
     fn fix_all(source: &str) -> super::FixOutcome {
-        let output = Parser::new(source).parse().expect("parse");
-
         fix_until_stable(
             source,
-            lint(&output, source),
+            lint_all(source),
             &RuleOptions::default(),
             |_| true,
             |_| true,
@@ -113,21 +111,12 @@ mod tests {
 
     /// A finding whose fix replaces the whole of `source` with `replacement`.
     fn rewrite(source: &str, replacement: String) -> Diagnostic {
-        Diagnostic {
-            rule: "test",
-            message: String::new(),
-            span: Span {
-                start: 0,
-                end: source.len(),
-            },
-            fix: Some(Fix::single(
-                Span {
-                    start: 0,
-                    end: source.len(),
-                },
-                replacement,
-            )),
-        }
+        let whole = Span {
+            start: 0,
+            end: source.len(),
+        };
+
+        Diagnostic::new("test", "", whole).with_fix(Fix::single(whole, replacement))
     }
 
     #[test]
@@ -173,12 +162,21 @@ function f(a, b, x) {
     }
 
     #[test]
+    fn applies_the_outer_of_two_fixes_starting_together_first() {
+        // Fixing the inner `a == true` first would leave `a ? true : false`, which `needless-bool`
+        // can't fix since `a` may not be a `Boolean`.
+        let outcome = fix_all("function f(a) { return a == true ? true : false; }");
+
+        assert_eq!(outcome.source, "function f(a) { return a; }");
+        assert_eq!(outcome.stopped, None);
+    }
+
+    #[test]
     fn leaves_fixes_that_dont_apply() {
         let source = "function f(a) { return a == true; }";
-        let output = Parser::new(source).parse().expect("parse");
         let outcome = fix_until_stable(
             source,
-            lint(&output, source),
+            lint_all(source),
             &RuleOptions::default(),
             |_| true,
             Fix::is_safe,

@@ -10,7 +10,7 @@
 //! linter can't decide where the extra classes should go.
 //!
 //! Off by default, since a view and its delegate often share a file, even in Garmin's samples.
-use monkey_c_parser::ast::{Ast, ClassDecl, Span};
+use monkey_c_parser::ast::{Ast, ClassDecl};
 
 use crate::Diagnostic;
 use crate::visit::LintContext;
@@ -30,17 +30,15 @@ pub fn check_document(nodes: &[Ast], _ctx: &LintContext) -> Vec<Diagnostic> {
     classes
         .iter()
         .skip(1)
-        .map(|c| Diagnostic {
-            rule: RULE,
-            message: format!(
-                "more than one class declared in this file; move `{}` to its own file",
-                c.name.node
-            ),
-            span: Span {
-                start: c.span.start,
-                end: c.brace_start,
-            },
-            fix: None,
+        .map(|c| {
+            Diagnostic::new(
+                RULE,
+                format!(
+                    "`{}` is another class in this file, move it to its own file",
+                    c.name.node
+                ),
+                c.header_span(),
+            )
         })
         .collect()
 }

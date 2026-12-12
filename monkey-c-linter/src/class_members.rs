@@ -9,6 +9,7 @@ use crate::structural::strip_parens;
 use crate::traverse::{self, Node};
 
 pub struct ClassMembers<'a> {
+    pub decl: &'a ClassDecl,
     variables: Vec<&'a Binding>,
     functions: Vec<&'a FunctionDecl>,
     assigned: HashSet<&'a str>,
@@ -41,16 +42,12 @@ impl<'a> ClassMembers<'a> {
         }
 
         Self {
+            decl: class,
             variables,
             functions,
             assigned,
             referenced,
         }
-    }
-
-    /// The `var` members, without `const`s, which can't be assigned.
-    pub fn variables(&self) -> impl Iterator<Item = &'a Binding> {
-        self.variables.iter().copied()
     }
 
     /// The methods, in the order they're declared.
@@ -61,6 +58,16 @@ impl<'a> ClassMembers<'a> {
     /// Whether the class declares a `var` member called `name`.
     pub fn declares_variable(&self, name: &str) -> bool {
         self.variables.iter().any(|member| member.name.node == name)
+    }
+
+    /// Whether `name` is a `var` member without an initializer that no method assigns.
+    pub fn is_never_set(&self, name: &str) -> bool {
+        let uninitialized = self
+            .variables
+            .iter()
+            .any(|member| member.name.node == name && member.initializer.is_none());
+
+        uninitialized && !self.is_assigned(name)
     }
 
     /// Whether any method assigns the member `name`, with `=`, a compound assignment or `++` / `--`.

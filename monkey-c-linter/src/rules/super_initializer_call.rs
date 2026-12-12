@@ -13,26 +13,22 @@
 //!
 //! A class that extends a base but does *not* override `initialize` is
 //! left alone — Monkey C's implicit no-op constructor still chains.
-use monkey_c_parser::ast::{Ast, BlockStmt, Expr};
+use monkey_c_parser::ast::{BlockStmt, Expr};
 
 use crate::Diagnostic;
+use crate::class_members::ClassMembers;
 use crate::traverse::{self, Node};
 use crate::visit::LintContext;
 
 pub const RULE: &str = "super-initializer-call";
 
-pub fn check_ast(ast: &Ast, _ctx: &LintContext) -> Option<Diagnostic> {
-    let Ast::Class(class) = ast else {
-        return None;
-    };
-
-    let extends = class.extends.as_ref().map(|e| e.node.as_str())?;
+pub fn check_class(class: &ClassMembers, _ctx: &LintContext) -> Option<Diagnostic> {
+    let extends = class.decl.extends.as_ref().map(|e| e.node.as_str())?;
     let parent_last = extends.rsplit('.').next().unwrap_or(extends);
 
-    let init = class.body.iter().find_map(|n| match n {
-        Ast::Function(f) if f.name.node == "initialize" => Some(f),
-        _ => None,
-    })?;
+    let init = class
+        .functions()
+        .find(|function| function.name.node == "initialize")?;
 
     let Some(body) = &init.body else {
         return None;
@@ -42,15 +38,14 @@ pub fn check_ast(ast: &Ast, _ctx: &LintContext) -> Option<Diagnostic> {
         return None;
     }
 
-    Some(Diagnostic {
-        rule: RULE,
-        message: format!(
-            "`{}.initialize` should call `{}.initialize(...)` to chain to the superclass",
-            class.name.node, parent_last
+    Some(Diagnostic::new(
+        RULE,
+        format!(
+            "`{}.initialize` never calls `{}.initialize`, which Monkey C doesn't do for you",
+            class.decl.name.node, parent_last
         ),
-        span: init.span,
-        fix: None,
-    })
+        init.span,
+    ))
 }
 
 /// Whether a call to `parent.initialize` appears anywhere in `body`, in any statement or expression.

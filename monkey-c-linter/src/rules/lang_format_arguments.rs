@@ -15,7 +15,7 @@
 //! its own, so a bare call is always some other function, possibly declared in another file.
 use std::collections::BTreeSet;
 
-use monkey_c_parser::ast::{CallExpr, Expr, LiteralValue, Span};
+use monkey_c_parser::ast::{CallExpr, Expr, LiteralValue};
 
 use crate::Diagnostic;
 use crate::structural::strip_parens;
@@ -63,7 +63,8 @@ fn check_call(call: &CallExpr) -> Vec<Diagnostic> {
             count => format!("only has {count}"),
         };
 
-        diags.push(diagnostic(
+        diags.push(Diagnostic::new(
+            RULE,
             format!(
                 "{} has no argument and crashes, the array {size}",
                 missing.join(", ")
@@ -76,7 +77,8 @@ fn check_call(call: &CallExpr) -> Vec<Diagnostic> {
         let number = index + 1;
 
         if !placeholders.contains(&number) {
-            diags.push(diagnostic(
+            diags.push(Diagnostic::new(
+                RULE,
                 format!("argument {number} is never used, the format has no `${number}$`"),
                 *entry.value.span(),
             ));
@@ -84,15 +86,6 @@ fn check_call(call: &CallExpr) -> Vec<Diagnostic> {
     }
 
     diags
-}
-
-fn diagnostic(message: String, span: Span) -> Diagnostic {
-    Diagnostic {
-        rule: RULE,
-        message,
-        span,
-        fix: None,
-    }
 }
 
 /// The numbers of the `$N$` placeholders in `text`, counting from 1.

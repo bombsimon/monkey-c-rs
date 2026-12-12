@@ -546,7 +546,7 @@ mod tests {
             quick_fix_titles(text, 1),
             vec![
                 "Fix: `a = a + …` can be written as `a += (b == true)`",
-                "Fix (unsafe): comparison to boolean literal — `b == true` can be written as `b`",
+                "Fix (unsafe): `b == true` can be written as `b`",
                 "Ignore `compound-assignment` with a comment",
                 "Ignore `bool-comparison` with a comment",
             ]

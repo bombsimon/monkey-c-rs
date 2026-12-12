@@ -14,8 +14,9 @@
 //!
 //! The fix is unsafe, since without types the operand may not be a `Boolean`: when `x` is `null`,
 //! `x == false` is false but `!x` is true.
-use monkey_c_parser::ast::{BinaryOperator, Expr, LiteralValue};
+use monkey_c_parser::ast::{BinaryOperator, Expr};
 
+use crate::expressions::{bool_literal, negated};
 use crate::snippet::quotable;
 use crate::visit::LintContext;
 use crate::{Diagnostic, Fix};
@@ -45,52 +46,28 @@ pub fn check_expr(expr: &Expr, ctx: &LintContext) -> Option<Diagnostic> {
     // negate it.
     let negate = equality != literal;
 
-    let operand_span = operand.span();
-    let operand_text = ctx.source[operand_span.start..operand_span.end].trim();
+    let operand_text = ctx.expr_text(operand);
 
-    let replacement = if !negate {
-        operand_text.to_string()
-    } else if needs_parens_under_not(operand) {
-        format!("!({operand_text})")
+    let replacement = if negate {
+        negated(operand, operand_text)
     } else {
-        format!("!{operand_text}")
+        operand_text.to_string()
     };
 
-    let full = &ctx.source[binary.span.start..binary.span.end];
+    let full = ctx.text(binary.span);
     let message = match (quotable(full), quotable(&replacement)) {
         (Some(full), Some(replacement)) => {
-            format!("comparison to boolean literal — `{full}` can be written as `{replacement}`")
+            format!("`{full}` can be written as `{replacement}`")
         }
-        _ if negate => "comparison to boolean literal — negate the value instead".to_string(),
-        _ => "comparison to boolean literal — use the value itself".to_string(),
+        _ if negate => {
+            "this comparison with a boolean can be written as the negated value".to_string()
+        }
+        _ => "this comparison with a boolean can be written as the value itself".to_string(),
     };
 
-    Some(Diagnostic {
-        rule: RULE,
-        message,
-        span: binary.span,
-        fix: Some(Fix::single(binary.span, replacement).into_unsafe()),
-    })
-}
-
-fn bool_literal(expr: &Expr) -> Option<bool> {
-    match expr {
-        Expr::Lit(lit) => match lit.value {
-            LiteralValue::Boolean(value) => Some(value),
-            _ => None,
-        },
-        _ => None,
-    }
-}
-
-/// Unary `!` binds tighter than every binary operator and than `?:`, so an
-/// operand that is itself one of those needs parentheses to keep its original
-/// grouping once negated. Anything already atomic — an identifier, call, member
-/// access, an existing parenthesised group — does not.
-pub(crate) fn needs_parens_under_not(expr: &Expr) -> bool {
-    matches!(
-        expr,
-        Expr::Binary(_) | Expr::Ternary(_) | Expr::Assign(_) | Expr::TypeCast(_)
+    Some(
+        Diagnostic::new(RULE, message, binary.span)
+            .with_fix(Fix::single(binary.span, replacement).into_unsafe()),
     )
 }
 

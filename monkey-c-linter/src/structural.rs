@@ -255,6 +255,25 @@ fn type_kind_eq(a: &TypeKind, b: &TypeKind) -> bool {
     }
 }
 
+/// The items of `items` that equal an earlier one by `eq`, in order, like a repeated `case` label.
+pub fn repeats<'a, T>(
+    items: impl IntoIterator<Item = &'a T>,
+    eq: impl Fn(&T, &T) -> bool,
+) -> Vec<&'a T> {
+    let mut seen: Vec<&T> = Vec::new();
+    let mut repeated = Vec::new();
+
+    for item in items {
+        if seen.iter().any(|earlier| eq(earlier, item)) {
+            repeated.push(item);
+        } else {
+            seen.push(item);
+        }
+    }
+
+    repeated
+}
+
 /// `expr` without any parentheses around it.
 pub fn strip_parens(expr: &Expr) -> &Expr {
     if let Expr::Paren(paren) = expr {
@@ -283,5 +302,17 @@ pub fn is_pure(expr: &Expr) -> bool {
         | Expr::Assign(_)
         | Expr::Array(_)
         | Expr::Dict(_) => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::repeats;
+
+    #[test]
+    fn repeats_lists_each_later_copy_once() {
+        let items = [1, 2, 1, 3, 2, 1];
+
+        assert_eq!(repeats(&items, |a, b| a == b), [&1, &2, &1]);
     }
 }

@@ -50,15 +50,13 @@ pub fn check_expr(expr: &Expr, ctx: &LintContext) -> Option<Diagnostic> {
     }
 
     let op = binary.operator.as_str();
-    let target_span = assign.target.span();
-    let target_text = ctx.source[target_span.start..target_span.end].trim();
+    let target_text = ctx.expr_text(&assign.target);
 
     let replacement = match (&binary.operator, is_literal_one(&binary.right)) {
         (BinaryOperator::Add, true) => format!("{target_text}++"),
         (BinaryOperator::Sub, true) => format!("{target_text}--"),
         _ => {
-            let rhs_span = binary.right.span();
-            let rhs_text = ctx.source[rhs_span.start..rhs_span.end].trim();
+            let rhs_text = ctx.expr_text(&binary.right);
 
             format!("{target_text} {op}= {rhs_text}")
         }
@@ -72,12 +70,9 @@ pub fn check_expr(expr: &Expr, ctx: &LintContext) -> Option<Diagnostic> {
         _ => format!("this assignment can be written with `{op}=`"),
     };
 
-    Some(Diagnostic {
-        rule: RULE,
-        message,
-        span: assign.span,
-        fix: Some(Fix::single(assign.span, replacement)),
-    })
+    Some(
+        Diagnostic::new(RULE, message, assign.span).with_fix(Fix::single(assign.span, replacement)),
+    )
 }
 
 /// Is `expr` a writable location with no side effects in evaluating it?

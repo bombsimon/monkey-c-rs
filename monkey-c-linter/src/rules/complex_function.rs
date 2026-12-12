@@ -6,9 +6,11 @@
 //! split a function up rather than a bug.
 //!
 //! See <https://en.wikipedia.org/wiki/Cyclomatic_complexity>.
-use monkey_c_parser::ast::{Ast, BinaryOperator, CaseLabel, ElseBranch, Expr, IfStmt, Stmt};
+use monkey_c_parser::ast::{BinaryOperator, CaseLabel, Expr, IfStmt, Stmt};
 
 use crate::Diagnostic;
+use crate::function_locals::FunctionLocals;
+use crate::if_chain::IfChain;
 use crate::traverse::{self, Node};
 use crate::visit::LintContext;
 
@@ -27,12 +29,9 @@ impl Default for Options {
     }
 }
 
-pub fn check_ast(ast: &Ast, ctx: &LintContext) -> Option<Diagnostic> {
+pub fn check_function(function: &FunctionLocals, ctx: &LintContext) -> Option<Diagnostic> {
+    let function = function.decl;
     let max_complexity = ctx.options.complex_function.max_complexity;
-
-    let Ast::Function(function) = ast else {
-        return None;
-    };
 
     let body = function.body.as_ref()?;
     let complexity = 1 + statement_branches(&body.stmts) + expression_branches(&body.stmts);
@@ -41,15 +40,14 @@ pub fn check_ast(ast: &Ast, ctx: &LintContext) -> Option<Diagnostic> {
         return None;
     }
 
-    Some(Diagnostic {
-        rule: RULE,
-        message: format!(
+    Some(Diagnostic::new(
+        RULE,
+        format!(
             "`{}` has a cyclomatic complexity of {complexity}, more than {max_complexity}",
             function.name.node
         ),
-        span: function.name.span,
-        fix: None,
-    })
+        function.name.span,
+    ))
 }
 
 /// The `if`s, loops, `case`s and `catch`es in `stmts`, nested ones included.
@@ -95,14 +93,15 @@ fn statement_branch_count(stmt: &Stmt) -> usize {
     }
 }
 
-fn if_chain_branches(if_stmt: &IfStmt) -> usize {
-    let else_branches = match &if_stmt.else_branch {
-        Some(ElseBranch::Block(block)) => statement_branches(&block.stmts),
-        Some(ElseBranch::If(inner)) => if_chain_branches(inner),
-        None => 0,
-    };
+/// One for each condition, plus the branches inside every body.
+fn if_chain_branches(head: &IfStmt) -> usize {
+    let chain = IfChain::new(head);
+    let bodies: usize = chain
+        .branches()
+        .map(|branch| statement_branches(&branch.stmts))
+        .sum();
 
-    1 + statement_branches(&if_stmt.then_branch.stmts) + else_branches
+    chain.ifs.len() + bodies
 }
 
 /// The `?:`, `&&` and `||` in every expression of `stmts`.

@@ -5,9 +5,12 @@
 //!
 //! # Adding a rule
 //!
-//! 1. Add a module under [`rules`] with a `RULE` name and a check function for the nodes it looks
-//!    at, such as `check_expr(&Expr, &LintContext) -> Option<Diagnostic>`.
-//! 2. Call the check from the matching `dispatch_*` function in [`visit`].
+//! 1. Add a module under [`rules`] with a `RULE` name and a `check_*` function named after the
+//!    node it looks at, such as `check_expr(&Expr, &LintContext)`. It returns an
+//!    `Option<Diagnostic>` when it reports on that node itself, which gives at most one finding, and
+//!    a `Vec<Diagnostic>` when it reports on parts of it, like the arms of a `switch`.
+//! 2. Call the check from the matching `dispatch_*` function in [`visit`], keeping each one in
+//!    alphabetical order.
 //! 3. List the rule in [`rules::ALL`], and give it a page under `docs/src/linter/rules` linked
 //!    from `SUMMARY.md`. Run `just update-docs` to refresh the rules table. Mark a fix that
 //!    changes what the code does with [`Fix::into_unsafe`], and the rule as
@@ -19,9 +22,11 @@
 mod blocks;
 mod class_members;
 mod comments;
+mod expressions;
 mod fixing;
 mod flow;
 mod function_locals;
+mod if_chain;
 pub mod rules;
 mod snippet;
 mod structural;
@@ -31,6 +36,8 @@ pub mod visit;
 
 use monkey_c_parser::ast::Span;
 use monkey_c_parser::parser::ParseOutput;
+
+use std::cmp::Reverse;
 
 use crate::rules::RuleOptions;
 use crate::suppression::Suppressions;
@@ -47,6 +54,26 @@ pub struct Diagnostic {
     /// What the finding is about. Only its start decides which `rafiki: ignore` comment covers it.
     pub span: Span,
     pub fix: Option<Fix>,
+}
+
+impl Diagnostic {
+    /// A finding of `rule` without a fix.
+    pub fn new(rule: &'static str, message: impl Into<String>, span: Span) -> Self {
+        Self {
+            rule,
+            message: message.into(),
+            span,
+            fix: None,
+        }
+    }
+
+    /// The same finding with `fix`, which may be `None` when a fix only applies sometimes.
+    pub fn with_fix(self, fix: impl Into<Option<Fix>>) -> Self {
+        Self {
+            fix: fix.into(),
+            ..self
+        }
+    }
 }
 
 /// Replace `span` with `replacement`, which deletes it when empty.
@@ -121,9 +148,7 @@ pub fn lint_selected(
     let ctx = LintContext {
         source,
         options,
-        class: None,
-        function: None,
-        locals: None,
+        scope: visit::Scope::Module,
     };
     let mut diags = Vec::new();
     visit::walk(&output.ast, &ctx, &mut diags);
@@ -136,7 +161,10 @@ pub fn lint_selected(
     diags.extend(directive_findings);
     diags.retain(|d| selected(d.rule));
 
-    diags.sort_by_key(|d| d.span.start);
+    // At the same start the outer finding goes first, so its fix applies before the ones inside it,
+    // which are linted again in the next pass. The rule name breaks any tie left, so neither
+    // depends on the order rules are called in.
+    diags.sort_by_key(|d| (d.span.start, Reverse(d.span.end), d.rule));
     diags
 }
 
@@ -185,10 +213,24 @@ mod tests {
 
 #[cfg(test)]
 mod test_support {
+    use monkey_c_parser::ast::{Ast, FunctionDecl, Stmt};
     use monkey_c_parser::parser::Parser;
 
-    use crate::rules::RuleOptions;
+    use crate::rules::{RuleOptions, unused_ignore};
+    use crate::suppression::ignore_fix;
     use crate::{Diagnostic, apply_fixes, lint_selected};
+
+    /// The findings in `src` of the rules `selected` accepts.
+    pub(crate) fn lint_where(src: &str, selected: impl Fn(&str) -> bool) -> Vec<Diagnostic> {
+        let output = Parser::new(src).parse().expect("parse");
+
+        lint_selected(&output, src, &RuleOptions::default(), selected)
+    }
+
+    /// The findings of every rule in `src`.
+    pub(crate) fn lint_all(src: &str) -> Vec<Diagnostic> {
+        lint_where(src, |_| true)
+    }
 
     /// The findings of `rules` in `src`.
     pub(crate) fn lint_rules(src: &str, rules: &[&str]) -> Vec<Diagnostic> {
@@ -204,6 +246,53 @@ mod test_support {
         let output = Parser::new(src).parse().expect("parse");
 
         lint_selected(&output, src, options, |rule| rules.contains(&rule))
+    }
+
+    /// `src` after silencing its first `rule` finding with [`ignore_fix`].
+    pub(crate) fn ignored(src: &str, rule: &str) -> Option<String> {
+        let output = Parser::new(src).parse().expect("parse");
+        let finding = lint_all(src).into_iter().find(|d| d.rule == rule)?;
+
+        Some(apply_fixes(src, [&ignore_fix(&output, src, &finding)?]))
+    }
+
+    /// `src` after silencing its first `rule` finding, checked to leave neither that finding nor
+    /// an `unused-ignore` one behind.
+    pub(crate) fn silenced(src: &str, rule: &str) -> String {
+        let silenced = ignored(src, rule).expect("can be ignored");
+
+        assert!(
+            lint_rules(&silenced, &[rule, unused_ignore::RULE]).is_empty(),
+            "{silenced}"
+        );
+
+        silenced
+    }
+
+    /// `check` applied to the first function in `src`.
+    pub(crate) fn with_first_function<T>(src: &str, check: impl FnOnce(&FunctionDecl) -> T) -> T {
+        let output = Parser::new(src).parse().expect("parse");
+        let Ast::Document(nodes, _) = &output.ast else {
+            panic!("a document");
+        };
+        let Some(Ast::Function(function)) = nodes.first() else {
+            panic!("a function");
+        };
+
+        check(function)
+    }
+
+    /// `check` applied to the first statement of `body`, parsed as the body of a function.
+    pub(crate) fn with_first_stmt<T>(body: &str, check: impl FnOnce(&Stmt) -> T) -> T {
+        let src = format!("function f() {{ {body} }}");
+
+        with_first_function(&src, |function| {
+            let Some(stmt) = function.body.as_ref().and_then(|body| body.stmts.first()) else {
+                panic!("a statement");
+            };
+
+            check(stmt)
+        })
     }
 
     /// `src` with the fixes for the findings of `rules` applied.

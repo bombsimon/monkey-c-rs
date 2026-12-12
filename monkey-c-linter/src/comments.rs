@@ -2,6 +2,12 @@
 //! statements, for rules where a comment explains why code is the way it is.
 use crate::suppression::PREFIX;
 
+/// Whether `text` has a comment, which a fix would lose if it rewrote `text`. `text` must be a gap
+/// between tokens, like the space between `}` and `else`, so no string can fool it.
+pub fn contains_comment(text: &str) -> bool {
+    text.contains("//") || text.contains("/*")
+}
+
 /// The text of each comment in `text` that isn't a `rafiki:` directive, since a directive silences
 /// a finding rather than explaining the code. `text` must hold only whitespace, comments and
 /// punctuation, so nothing that looks like a comment can be inside a string.
@@ -34,7 +40,14 @@ pub fn explanations(text: &str) -> Vec<&str> {
 
 #[cfg(test)]
 mod tests {
-    use super::explanations;
+    use super::{contains_comment, explanations};
+
+    #[test]
+    fn contains_comment_finds_either_kind() {
+        assert!(contains_comment(" // note\n"));
+        assert!(contains_comment(" /* note */ "));
+        assert!(!contains_comment(" \n else "));
+    }
 
     #[test]
     fn finds_line_and_block_comments() {

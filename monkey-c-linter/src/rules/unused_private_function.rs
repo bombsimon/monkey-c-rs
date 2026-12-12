@@ -11,7 +11,7 @@
 //! Only the class itself can call a `private` function, so if nothing there refers to it, it's
 //! dead code taking up space on a watch with little memory. That holds for a `private` override of
 //! a parent's method too, like `onUpdate`, since neither the runtime nor the parent ever reaches it.
-use monkey_c_parser::ast::{Ast, ClassDecl, FunctionDecl, Visibility};
+use monkey_c_parser::ast::{ClassDecl, FunctionDecl, Visibility};
 
 use crate::Diagnostic;
 use crate::class_members::ClassMembers;
@@ -19,20 +19,14 @@ use crate::visit::LintContext;
 
 pub const RULE: &str = "unused-private-function";
 
-pub fn check_ast(ast: &Ast, _ctx: &LintContext) -> Vec<Diagnostic> {
-    let Ast::Class(class) = ast else {
-        return Vec::new();
-    };
-
-    let members = ClassMembers::collect(class);
-
-    members
+pub fn check_class(class: &ClassMembers, _ctx: &LintContext) -> Vec<Diagnostic> {
+    class
         .functions()
         .filter(|function| function.modifiers.visibility() == Some(&Visibility::Private))
         // `new` calls `initialize` without naming it.
         .filter(|function| function.name.node != "initialize")
-        .filter(|function| !members.is_referenced(&function.name.node))
-        .map(|function| diagnostic(class, function))
+        .filter(|function| !class.is_referenced(&function.name.node))
+        .map(|function| diagnostic(class.decl, function))
         .collect()
 }
 
@@ -51,12 +45,7 @@ fn diagnostic(class: &ClassDecl, function: &FunctionDecl) -> Diagnostic {
         None => format!("private function `{name}` is never used in `{class_name}`"),
     };
 
-    Diagnostic {
-        rule: RULE,
-        message,
-        span: function.name.span,
-        fix: None,
-    }
+    Diagnostic::new(RULE, message, function.name.span)
 }
 
 #[cfg(test)]

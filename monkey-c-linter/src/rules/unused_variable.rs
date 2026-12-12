@@ -22,20 +22,16 @@ use crate::visit::LintContext;
 
 pub const RULE: &str = "unused-variable";
 
-pub fn check_function(ctx: &LintContext) -> Vec<Diagnostic> {
-    let Some(locals) = ctx.locals else {
-        return Vec::new();
-    };
-
-    locals
+pub fn check_function(function: &FunctionLocals, _ctx: &LintContext) -> Vec<Diagnostic> {
+    function
         .declarations()
         .flat_map(|decl| decl.bindings.iter())
         .filter(|binding| {
             let name = binding.name.node.as_str();
 
-            !name.starts_with('_') && !locals.is_read(name)
+            !name.starts_with('_') && !function.is_read(name)
         })
-        .map(|binding| diagnostic(binding, locals))
+        .map(|binding| diagnostic(binding, function))
         .collect()
 }
 
@@ -48,12 +44,7 @@ fn diagnostic(binding: &Binding, locals: &FunctionLocals) -> Diagnostic {
         format!("`{name}` is never read")
     };
 
-    Diagnostic {
-        rule: RULE,
-        message,
-        span: binding.name.span,
-        fix: None,
-    }
+    Diagnostic::new(RULE, message, binding.name.span)
 }
 
 #[cfg(test)]

@@ -2,11 +2,10 @@
 use monkey_c_parser::ast::BlockStmt;
 
 use crate::comments;
+use crate::visit::LintContext;
 
 /// Whether `block` has no statements and no comment explaining why. A `rafiki:` directive doesn't
 /// count, or the comment silencing a finding would also make the block look explained.
-pub fn is_empty(block: &BlockStmt, source: &str) -> bool {
-    let text = &source[block.span.start..block.span.end];
-
-    block.stmts.is_empty() && comments::explanations(text).is_empty()
+pub fn is_empty(block: &BlockStmt, ctx: &LintContext) -> bool {
+    block.stmts.is_empty() && comments::explanations(ctx.text(block.span)).is_empty()
 }

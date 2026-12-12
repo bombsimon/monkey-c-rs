@@ -10,9 +10,10 @@
 //! `x == !(a == b)` becomes `x == (a != b)` rather than regrouping.
 use monkey_c_parser::ast::{BinaryExpr, BinaryOperator, Expr, Span, UnaryOperator};
 
+use crate::expressions::{binary_precedence, precedence};
 use crate::snippet::quotable;
 use crate::visit::LintContext;
-use crate::{Diagnostic, Edit, Fix};
+use crate::{Diagnostic, Edit, Fix, comments};
 
 pub const RULE: &str = "negated-comparison";
 
@@ -41,10 +42,10 @@ pub fn check_expr(expr: &Expr, parent: Option<&Expr>, ctx: &LintContext) -> Opti
         _ => return None,
     };
 
-    let left = source_text(&binary.left, ctx);
-    let right = source_text(&binary.right, ctx);
+    let left = ctx.expr_text(&binary.left);
+    let right = ctx.expr_text(&binary.right);
     let suggestion = format!("{left} {} {right}", flipped.as_str());
-    let full = &ctx.source[unary.span.start..unary.span.end];
+    let full = ctx.text(unary.span);
     let message = match (quotable(full), quotable(&suggestion)) {
         (Some(full), Some(suggestion)) => format!("`{full}` can be written as `{suggestion}`"),
         _ => format!(
@@ -54,12 +55,10 @@ pub fn check_expr(expr: &Expr, parent: Option<&Expr>, ctx: &LintContext) -> Opti
         ),
     };
 
-    Some(Diagnostic {
-        rule: RULE,
-        message,
-        span: unary.span,
-        fix: fix(unary.span, paren.span, binary, flipped, parent, ctx),
-    })
+    Some(
+        Diagnostic::new(RULE, message, unary.span)
+            .with_fix(fix(unary.span, paren.span, binary, flipped, parent, ctx)),
+    )
 }
 
 /// Edits only the `!`, the parentheses and the operator, so comments inside the comparison
@@ -72,8 +71,8 @@ fn fix(
     parent: Option<&Expr>,
     ctx: &LintContext,
 ) -> Option<Fix> {
-    let gap = &ctx.source[unary_span.start + 1..paren_span.start];
-    if gap.contains("//") || gap.contains("/*") {
+    let gap = ctx.between(unary_span.start + 1, paren_span.start);
+    if comments::contains_comment(gap) {
         return None;
     }
 
@@ -118,19 +117,9 @@ fn fix(
 /// Without parentheses the comparison would regroup under an operator that binds as tight as
 /// `==`, like `x == a != b`, or under another unary, like `!a != b`.
 fn needs_parens(parent: Option<&Expr>) -> bool {
-    match parent {
-        Some(Expr::Binary(binary)) => {
-            binary.operator.precedence() >= BinaryOperator::Eq.precedence()
-        }
-        Some(Expr::Unary(_) | Expr::TypeCast(_)) => true,
-        _ => false,
-    }
-}
-
-fn source_text<'a>(expr: &Expr, ctx: &LintContext<'a>) -> &'a str {
-    let span = expr.span();
-
-    ctx.source[span.start..span.end].trim()
+    parent
+        .and_then(precedence)
+        .is_some_and(|precedence| precedence >= binary_precedence(&BinaryOperator::Eq))
 }
 
 #[cfg(test)]

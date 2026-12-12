@@ -128,6 +128,16 @@ pub struct ModuleDecl {
     pub span: Span,
 }
 
+impl ModuleDecl {
+    /// The declaration up to its `{`, to point at the module without covering its body.
+    pub fn header_span(&self) -> Span {
+        Span {
+            start: self.span.start,
+            end: self.brace_start,
+        }
+    }
+}
+
 /// A `class Name extends Parent { … }` declaration. The parent can be dotted, e.g. `WatchUi.View`.
 ///
 /// <https://developer.garmin.com/connect-iq/reference-guides/monkey-c-reference/#defining-classes>
@@ -140,6 +150,16 @@ pub struct ClassDecl {
     pub brace_start: Position,
     pub modifiers: Modifiers,
     pub span: Span,
+}
+
+impl ClassDecl {
+    /// The declaration up to its `{`, to point at the class without covering its body.
+    pub fn header_span(&self) -> Span {
+        Span {
+            start: self.span.start,
+            end: self.brace_start,
+        }
+    }
 }
 
 /// An `enum [Name] { … }` declaration. An anonymous enum introduces each variant as a constant,
@@ -181,6 +201,17 @@ pub struct FunctionDecl {
     pub body: Option<BlockStmt>,
     pub modifiers: Modifiers,
     pub span: Span,
+}
+
+impl FunctionDecl {
+    /// The declaration up to its `(`, to point at the function without covering its parameters
+    /// and body.
+    pub fn header_span(&self) -> Span {
+        Span {
+            start: self.span.start,
+            end: self.parameters.open,
+        }
+    }
 }
 
 /// A `const` declaration at module or class scope. Unlike [`VarDecl`] every binding needs a value,
