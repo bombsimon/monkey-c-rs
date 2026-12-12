@@ -5,6 +5,7 @@ pub mod compound_assignment;
 pub mod duplicate_case;
 pub mod duplicate_dict_key;
 pub mod empty_catch;
+pub mod empty_if_else;
 pub mod if_same_then_else;
 pub mod ifs_same_cond;
 pub mod invalid_directive;
@@ -84,6 +85,12 @@ pub const ALL: &[Rule] = &[
         name: empty_catch::RULE,
         summary: "A `catch` block with nothing in it",
         fix: FixAvailability::None,
+        enabled_by_default: true,
+    },
+    Rule {
+        name: empty_if_else::RULE,
+        summary: "An `if` or `else` block with nothing in it",
+        fix: FixAvailability::Safe,
         enabled_by_default: true,
     },
     Rule {

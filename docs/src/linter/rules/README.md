@@ -18,6 +18,7 @@ what the code does, and only run with
 | [`duplicate-case`](./duplicate-case)                   | A `case` label repeated in the same `switch`                 | None   | On      |
 | [`duplicate-dict-key`](./duplicate-dict-key)           | A key repeated in the same dictionary literal                | None   | On      |
 | [`empty-catch`](./empty-catch)                         | A `catch` block with nothing in it                           | None   | On      |
+| [`empty-if-else`](./empty-if-else)                     | An `if` or `else` block with nothing in it                   | Safe   | On      |
 | [`if-same-then-else`](./if-same-then-else)             | An `if`/`else` or ternary whose branches are the same        | None   | On      |
 | [`ifs-same-cond`](./ifs-same-cond)                     | Two branches of an `if` chain with the same condition        | None   | On      |
 | [`invalid-directive`](./invalid-directive)             | A `rafiki:` comment that isn't a valid directive             | None   | On      |

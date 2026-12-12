@@ -16,6 +16,7 @@
     - [duplicate-case](linter/rules/duplicate-case/README.md)
     - [duplicate-dict-key](linter/rules/duplicate-dict-key/README.md)
     - [empty-catch](linter/rules/empty-catch/README.md)
+    - [empty-if-else](linter/rules/empty-if-else/README.md)
     - [if-same-then-else](linter/rules/if-same-then-else/README.md)
     - [ifs-same-cond](linter/rules/ifs-same-cond/README.md)
     - [invalid-directive](linter/rules/invalid-directive/README.md)
