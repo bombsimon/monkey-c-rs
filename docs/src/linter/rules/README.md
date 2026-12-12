@@ -17,6 +17,7 @@ what the code does, and only run with
 | [`compound-assignment`](./compound-assignment)         | `x = x + n` instead of `x += n`                              | Safe   | On      |
 | [`duplicate-case`](./duplicate-case)                   | A `case` label repeated in the same `switch`                 | None   | On      |
 | [`duplicate-dict-key`](./duplicate-dict-key)           | A key repeated in the same dictionary literal                | None   | On      |
+| [`empty-catch`](./empty-catch)                         | A `catch` block with nothing in it                           | None   | On      |
 | [`if-same-then-else`](./if-same-then-else)             | An `if`/`else` or ternary whose branches are the same        | None   | On      |
 | [`ifs-same-cond`](./ifs-same-cond)                     | Two branches of an `if` chain with the same condition        | None   | On      |
 | [`invalid-directive`](./invalid-directive)             | A `rafiki:` comment that isn't a valid directive             | None   | On      |
@@ -29,6 +30,7 @@ what the code does, and only run with
 | [`self-assignment`](./self-assignment)                 | Assigning a variable to itself                               | None   | On      |
 | [`string-equality`](./string-equality)                 | Comparing a String with `==` or `!=`                         | Unsafe | On      |
 | [`super-initializer-call`](./super-initializer-call)   | An `initialize` that doesn't call the parent's               | None   | On      |
+| [`too-many-arguments`](./too-many-arguments)           | A function with more than 7 parameters                       | None   | On      |
 | [`unreachable-code`](./unreachable-code)               | Statements that can never run                                | None   | On      |
 | [`unused-ignore`](./unused-ignore)                     | A rule in a `rafiki: ignore` comment with nothing to silence | Safe   | On      |
 | [`unused-private-function`](./unused-private-function) | A `private` function that's never used in its class          | None   | On      |
