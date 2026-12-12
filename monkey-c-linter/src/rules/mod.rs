@@ -7,10 +7,10 @@ pub mod duplicate_case;
 pub mod duplicate_dict_key;
 pub mod empty_catch;
 pub mod empty_if_else;
-pub mod format_arguments;
 pub mod if_same_then_else;
 pub mod ifs_same_cond;
 pub mod invalid_directive;
+pub mod lang_format_arguments;
 pub mod local_shadows_member;
 pub mod naming_convention;
 pub mod needless_bool;
@@ -104,12 +104,6 @@ pub const ALL: &[Rule] = &[
         enabled_by_default: true,
     },
     Rule {
-        name: format_arguments::RULE,
-        summary: "A `Lang.format` call whose placeholders don't match its arguments",
-        fix: FixAvailability::None,
-        enabled_by_default: true,
-    },
-    Rule {
         name: if_same_then_else::RULE,
         summary: "An `if`/`else` or ternary whose branches are the same",
         fix: FixAvailability::None,
@@ -124,6 +118,12 @@ pub const ALL: &[Rule] = &[
     Rule {
         name: invalid_directive::RULE,
         summary: "A `rafiki:` comment that isn't a valid directive",
+        fix: FixAvailability::None,
+        enabled_by_default: true,
+    },
+    Rule {
+        name: lang_format_arguments::RULE,
+        summary: "A `Lang.format` call whose placeholders don't match its arguments",
         fix: FixAvailability::None,
         enabled_by_default: true,
     },

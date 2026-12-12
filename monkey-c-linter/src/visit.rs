@@ -27,7 +27,7 @@ fn dispatch_expr(
     diags.extend(rules::compound_assignment::check_expr(expr, ctx));
     diags.extend(rules::bool_comparison::check_expr(expr, ctx));
     diags.extend(rules::duplicate_dict_key::check_expr(expr, ctx));
-    diags.extend(rules::format_arguments::check_expr(expr, ctx));
+    diags.extend(rules::lang_format_arguments::check_expr(expr, ctx));
     diags.extend(rules::if_same_then_else::check_expr(expr, ctx));
     diags.extend(rules::needless_bool::check_expr(expr, ctx));
     diags.extend(rules::negated_comparison::check_expr(expr, parent, ctx));

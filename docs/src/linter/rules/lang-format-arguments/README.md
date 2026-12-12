@@ -1,4 +1,4 @@
-# `format-arguments`
+# `lang-format-arguments`
 
 Flags a `Lang.format` call whose placeholders don't match its arguments.
 

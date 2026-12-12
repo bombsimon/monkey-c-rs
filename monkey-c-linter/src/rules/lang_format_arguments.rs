@@ -1,4 +1,4 @@
-//! `format-arguments` - flag a `Lang.format` call whose `$N$` placeholders don't match its
+//! `lang-format-arguments` - flag a `Lang.format` call whose `$N$` placeholders don't match its
 //! arguments.
 //!
 //! ```monkeyc
@@ -21,7 +21,7 @@ use crate::Diagnostic;
 use crate::structural::strip_parens;
 use crate::visit::LintContext;
 
-pub const RULE: &str = "format-arguments";
+pub const RULE: &str = "lang-format-arguments";
 
 pub fn check_expr(expr: &Expr, _ctx: &LintContext) -> Vec<Diagnostic> {
     match expr {
