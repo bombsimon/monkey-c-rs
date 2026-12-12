@@ -12,6 +12,7 @@
     - [bool-comparison](linter/rules/bool-comparison/README.md)
     - [collapsible-else-if](linter/rules/collapsible-else-if/README.md)
     - [collapsible-if](linter/rules/collapsible-if/README.md)
+    - [complex-function](linter/rules/complex-function/README.md)
     - [compound-assignment](linter/rules/compound-assignment/README.md)
     - [duplicate-case](linter/rules/duplicate-case/README.md)
     - [duplicate-dict-key](linter/rules/duplicate-dict-key/README.md)
