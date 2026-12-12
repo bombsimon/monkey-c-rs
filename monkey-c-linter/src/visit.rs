@@ -25,6 +25,7 @@ fn dispatch_expr(
     diags.extend(rules::compound_assignment::check_expr(expr, ctx));
     diags.extend(rules::bool_comparison::check_expr(expr, ctx));
     diags.extend(rules::duplicate_dict_key::check_expr(expr, ctx));
+    diags.extend(rules::format_arguments::check_expr(expr, ctx));
     diags.extend(rules::if_same_then_else::check_expr(expr, ctx));
     diags.extend(rules::needless_bool::check_expr(expr, ctx));
     diags.extend(rules::negated_comparison::check_expr(expr, parent, ctx));
@@ -34,7 +35,6 @@ fn dispatch_expr(
 
 /// Called once with the file's top-level declarations, for rules about the whole file.
 fn dispatch_document(nodes: &[Ast], ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
-    diags.extend(rules::format_arguments::check_document(nodes, ctx));
     diags.extend(rules::one_class_per_file::check_document(nodes, ctx));
 }
 

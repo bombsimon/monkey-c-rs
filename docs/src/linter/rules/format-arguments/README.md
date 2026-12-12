@@ -1,6 +1,6 @@
 # `format-arguments`
 
-Flags a `format` call whose placeholders don't match its arguments.
+Flags a `Lang.format` call whose placeholders don't match its arguments.
 
 ## Why
 
@@ -10,8 +10,8 @@ which usually means a placeholder is missing.
 
 ## What it flags
 
-Calls to `Lang.format`, `Toybox.Lang.format` or a bare `format`, where the
-format is a string literal and the arguments are an array literal, and:
+Calls to `Lang.format` or `Toybox.Lang.format`, where the format is a string
+literal and the arguments are an array literal, and:
 
 - A placeholder number is above the array's size.
 - An argument has no placeholder.
@@ -19,7 +19,10 @@ format is a string literal and the arguments are an array literal, and:
 ## What it leaves alone
 
 - Formats or arguments that aren't literals, like a format read from resources.
-- Bare `format` calls in a file that declares its own `format` function.
+- A bare `format(...)`. Neither `import` nor `using` brings `format` into scope
+  on its own, so it's always some other function, possibly declared in another
+  file.
+- A call through an alias, like `L.format(...)` after `using Toybox.Lang as L`.
 
 ## Example
 

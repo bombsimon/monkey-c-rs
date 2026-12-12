@@ -1,4 +1,5 @@
-//! `format-arguments` - flag a `format` call whose `$N$` placeholders don't match its arguments.
+//! `format-arguments` - flag a `Lang.format` call whose `$N$` placeholders don't match its
+//! arguments.
 //!
 //! ```monkeyc
 //! Lang.format("$1$ of $2$", [steps]); // no argument for $2$, crashes
@@ -8,33 +9,25 @@
 //! A placeholder past the end of the array crashes with an `Array Out Of Bounds Error`, and the
 //! compiler doesn't warn. An argument without a placeholder is silently dropped. Only a string
 //! literal format with an array literal of arguments is checked, since anything else needs
-//! evaluating. A bare `format` is skipped in a file that declares its own `format` function.
+//! evaluating.
+//!
+//! A bare `format(...)` is left alone. Neither `import` nor `using` brings `format` into scope on
+//! its own, so a bare call is always some other function, possibly declared in another file.
 use std::collections::BTreeSet;
 
-use monkey_c_parser::ast::{Ast, Binding, CallExpr, Expr, LiteralValue, Span};
+use monkey_c_parser::ast::{CallExpr, Expr, LiteralValue, Span};
 
 use crate::Diagnostic;
 use crate::structural::strip_parens;
-use crate::traverse::{self, Node};
 use crate::visit::LintContext;
 
 pub const RULE: &str = "format-arguments";
 
-/// Checks every call in the file at once, since whether a bare `format` is `Lang.format` depends
-/// on the rest of the file.
-pub fn check_document(nodes: &[Ast], _ctx: &LintContext) -> Vec<Diagnostic> {
-    let bare_is_lang_format = !declares_format(nodes);
-    let mut diags = Vec::new();
-
-    visit_expressions(nodes, &mut |node| {
-        if let Node::Expr(Expr::Call(call)) = node
-            && is_lang_format(&call.callee, bare_is_lang_format)
-        {
-            diags.extend(check_call(call));
-        }
-    });
-
-    diags
+pub fn check_expr(expr: &Expr, _ctx: &LintContext) -> Vec<Diagnostic> {
+    match expr {
+        Expr::Call(call) if is_lang_format(&call.callee) => check_call(call),
+        _ => Vec::new(),
+    }
 }
 
 fn check_call(call: &CallExpr) -> Vec<Diagnostic> {
@@ -125,59 +118,23 @@ fn placeholders(text: &str) -> BTreeSet<usize> {
     numbers
 }
 
-/// `Lang.format`, `Toybox.Lang.format`, or a bare `format` when nothing else in the file could be
-/// meant by it.
-fn is_lang_format(callee: &Expr, bare_is_lang_format: bool) -> bool {
-    match strip_parens(callee) {
-        Expr::Ident(ident) => bare_is_lang_format && ident.name == "format",
-        Expr::Member(member) if member.property == "format" => match strip_parens(&member.object) {
-            Expr::Ident(ident) => ident.name == "Lang",
-            Expr::Member(module) => {
-                module.property == "Lang"
-                    && matches!(
-                        strip_parens(&module.object),
-                        Expr::Ident(ident) if ident.name == "Toybox"
-                    )
-            }
-            _ => false,
-        },
-        _ => false,
+/// `Lang.format` or `Toybox.Lang.format`.
+fn is_lang_format(callee: &Expr) -> bool {
+    let Expr::Member(member) = strip_parens(callee) else {
+        return false;
+    };
+
+    if member.property != "format" {
+        return false;
     }
-}
 
-fn declares_format(nodes: &[Ast]) -> bool {
-    nodes.iter().any(|node| match node {
-        Ast::Function(function) => function.name.node == "format",
-        Ast::Module(module) => declares_format(&module.body),
-        Ast::Class(class) => declares_format(&class.body),
-        _ => false,
-    })
-}
-
-/// Calls `visit` for every node in function bodies and variable initializers.
-fn visit_expressions<'a>(nodes: &'a [Ast], visit: &mut impl FnMut(Node<'a>)) {
-    for node in nodes {
-        match node {
-            Ast::Function(function) => {
-                if let Some(body) = &function.body {
-                    traverse::stmts(&body.stmts, visit);
-                }
-            }
-            Ast::Variable(decl) => initializers(&decl.bindings, visit),
-            Ast::Const(decl) => initializers(&decl.bindings, visit),
-            Ast::Module(module) => visit_expressions(&module.body, visit),
-            Ast::Class(class) => visit_expressions(&class.body, visit),
-            _ => {}
+    match strip_parens(&member.object) {
+        Expr::Ident(ident) => ident.name == "Lang",
+        Expr::Member(module) => {
+            module.property == "Lang"
+                && matches!(strip_parens(&module.object), Expr::Ident(ident) if ident.name == "Toybox")
         }
-    }
-}
-
-fn initializers<'a>(bindings: &'a [Binding], visit: &mut impl FnMut(Node<'a>)) {
-    for initializer in bindings
-        .iter()
-        .filter_map(|binding| binding.initializer.as_ref())
-    {
-        traverse::expr(initializer, visit);
+        _ => false,
     }
 }
 
@@ -236,7 +193,6 @@ mod tests {
         for call in [
             r#"Lang.format("$2$", [a])"#,
             r#"Toybox.Lang.format("$2$", [a])"#,
-            r#"format("$2$", [a])"#,
             r#"var s = Lang.format("$2$", [a])"#,
             r#"g(Lang.format("$2$", [a]))"#,
         ] {
@@ -270,12 +226,13 @@ mod tests {
     }
 
     #[test]
-    fn leaves_a_bare_format_when_the_file_declares_one() {
-        let src = r#"
-function format(pattern, values) { return pattern; }
-function f() { format("$2$", [a]); Lang.format("$2$", [a]); }
-"#;
-
-        assert_eq!(lint_rules(src, &[RULE]).len(), 2);
+    fn leaves_a_bare_format_alone() {
+        for src in [
+            r#"function f() { format("$2$", [a]); }"#,
+            r#"function format(pattern, values) { return pattern; }
+function f() { format("%d", [a]); }"#,
+        ] {
+            assert!(lint_rules(src, &[RULE]).is_empty(), "{src}");
+        }
     }
 }
