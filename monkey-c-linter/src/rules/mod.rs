@@ -4,6 +4,7 @@ pub mod collapsible_if;
 pub mod compound_assignment;
 pub mod duplicate_case;
 pub mod duplicate_dict_key;
+pub mod empty_catch;
 pub mod if_same_then_else;
 pub mod ifs_same_cond;
 pub mod invalid_directive;
@@ -76,6 +77,12 @@ pub const ALL: &[Rule] = &[
     Rule {
         name: duplicate_dict_key::RULE,
         summary: "A key repeated in the same dictionary literal",
+        fix: FixAvailability::None,
+        enabled_by_default: true,
+    },
+    Rule {
+        name: empty_catch::RULE,
+        summary: "A `catch` block with nothing in it",
         fix: FixAvailability::None,
         enabled_by_default: true,
     },

@@ -11,7 +11,7 @@ use monkey_c_parser::parser::ParseOutput;
 use crate::rules::{self, invalid_directive, unused_ignore};
 use crate::{Diagnostic, Fix};
 
-const PREFIX: &str = "rafiki:";
+pub(crate) const PREFIX: &str = "rafiki:";
 
 /// Every suppression comment in a file, resolved to the source range it covers, along with the
 /// `rafiki:` comments that can't be read.
