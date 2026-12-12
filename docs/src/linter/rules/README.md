@@ -29,6 +29,7 @@ what the code does, and only run with
 | [`self-assignment`](./self-assignment)                 | Assigning a variable to itself                               | None   | On      |
 | [`string-equality`](./string-equality)                 | Comparing a String with `==` or `!=`                         | Unsafe | On      |
 | [`super-initializer-call`](./super-initializer-call)   | An `initialize` that doesn't call the parent's               | None   | On      |
+| [`too-many-arguments`](./too-many-arguments)           | A function with more than 7 parameters                       | None   | On      |
 | [`unreachable-code`](./unreachable-code)               | Statements that can never run                                | None   | On      |
 | [`unused-ignore`](./unused-ignore)                     | A rule in a `rafiki: ignore` comment with nothing to silence | Safe   | On      |
 | [`unused-private-function`](./unused-private-function) | A `private` function that's never used in its class          | None   | On      |
