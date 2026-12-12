@@ -17,6 +17,7 @@
 //! to `arr[next()] += 1` would call `next()` once instead of twice.
 use monkey_c_parser::ast::{AssignOperator, BinaryOperator, Expr, LiteralValue};
 
+use crate::snippet::quotable;
 use crate::structural::is_pure;
 use crate::visit::LintContext;
 use crate::{Diagnostic, Fix};
@@ -63,8 +64,13 @@ pub fn check_expr(expr: &Expr, ctx: &LintContext) -> Option<Diagnostic> {
         }
     };
 
-    let message =
-        format!("`{target_text} = {target_text} {op} …` can be written as `{replacement}`");
+    let message = match (quotable(target_text), quotable(&replacement)) {
+        (Some(target), Some(replacement)) => {
+            format!("`{target} = {target} {op} …` can be written as `{replacement}`")
+        }
+        (Some(target), None) => format!("`{target} = {target} {op} …` can be written with `{op}=`"),
+        _ => format!("this assignment can be written with `{op}=`"),
+    };
 
     Some(Diagnostic {
         rule: RULE,
@@ -191,6 +197,29 @@ mod tests {
                 &[RULE]
             ),
             "function f() { for (i = 0; i < 10; i++) {} }"
+        );
+    }
+
+    #[test]
+    fn leaves_a_long_value_out_of_the_message() {
+        let src = "function f() {
+    total = total + distance(
+        points[i], points[i + 1]);
+}
+";
+        let findings = lint_rules(src, &[RULE]);
+
+        assert_eq!(
+            findings[0].message,
+            "`total = total + …` can be written with `+=`"
+        );
+        assert_eq!(
+            fix_rules(src, &[RULE]),
+            "function f() {
+    total += distance(
+        points[i], points[i + 1]);
+}
+"
         );
     }
 

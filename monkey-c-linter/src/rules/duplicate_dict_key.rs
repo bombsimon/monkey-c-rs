@@ -14,6 +14,7 @@
 use monkey_c_parser::ast::{DictExpr, Expr};
 
 use crate::Diagnostic;
+use crate::snippet::quotable;
 use crate::structural::{expr_eq, is_pure};
 use crate::visit::LintContext;
 
@@ -50,12 +51,13 @@ fn check_dict(dict: &DictExpr, ctx: &LintContext) -> Vec<Diagnostic> {
 
 fn diagnostic(key: &Expr, ctx: &LintContext) -> Diagnostic {
     let span = *key.span();
-    let key_text = &ctx.source[span.start..span.end];
+    let key = quotable(&ctx.source[span.start..span.end])
+        .map_or_else(|| "this key".to_string(), |key| format!("`{key}`"));
 
     Diagnostic {
         rule: RULE,
         message: format!(
-            "`{key_text}` repeats an earlier key in this dictionary and overwrites its value"
+            "{key} repeats an earlier key in this dictionary and overwrites its value"
         ),
         span,
         fix: None,
