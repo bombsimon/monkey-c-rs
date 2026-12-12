@@ -30,6 +30,7 @@
     - [unreachable-code](linter/rules/unreachable-code/README.md)
     - [unused-ignore](linter/rules/unused-ignore/README.md)
     - [unused-private-function](linter/rules/unused-private-function/README.md)
+    - [unused-using](linter/rules/unused-using/README.md)
     - [unused-variable](linter/rules/unused-variable/README.md)
 - [Editor integration](lsp/README.md)
   - [Neovim](lsp/neovim/README.md)

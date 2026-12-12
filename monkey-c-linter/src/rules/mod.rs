@@ -19,6 +19,7 @@ pub mod super_initializer_call;
 pub mod unreachable_code;
 pub mod unused_ignore;
 pub mod unused_private_function;
+pub mod unused_using;
 pub mod unused_variable;
 
 /// A lint rule as presented to users, in `--list-rules` and in the rule documentation.
@@ -167,6 +168,12 @@ pub const ALL: &[Rule] = &[
         name: unused_private_function::RULE,
         summary: "A `private` function that's never used in its class",
         fix: FixAvailability::None,
+        enabled_by_default: true,
+    },
+    Rule {
+        name: unused_using::RULE,
+        summary: "A `using` whose module is never used in the file",
+        fix: FixAvailability::Unsafe,
         enabled_by_default: true,
     },
     Rule {
