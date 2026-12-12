@@ -1055,7 +1055,6 @@ var a = 1; // rafiki: ignore[compound-assignment]
 function f() {
     // rafiki: ignore[compound-assignment] no longer needed
     var a = 1;
-    return a;
 }
 "#;
 
@@ -1064,7 +1063,6 @@ function f() {
             r#"
 function f() {
     var a = 1;
-    return a;
 }
 "#
         );

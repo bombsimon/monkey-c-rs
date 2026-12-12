@@ -33,5 +33,5 @@ what the code does, and only run with
 | [`unused-ignore`](./unused-ignore)                     | A rule in a `rafiki: ignore` comment with nothing to silence | Safe   | On      |
 | [`unused-private-function`](./unused-private-function) | A `private` function that's never used in its class          | None   | On      |
 | [`unused-using`](./unused-using)                       | A `using` whose module is never used in the file             | Unsafe | On      |
-| [`unused-variable`](./unused-variable)                 | A local variable that's never read                           | Safe   | On      |
+| [`unused-variable`](./unused-variable)                 | A local variable that's never read                           | None   | On      |
 <!-- end rules -->
