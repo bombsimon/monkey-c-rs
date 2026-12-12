@@ -31,6 +31,8 @@ Everything after the first such statement is reported as one finding.
   a literal `true` makes a loop endless.
 - An `if` without an `else`, since it finishes when no condition holds.
 - A `do { return; } while (x)`, since only a literal `true` condition counts.
+- A lone `break` right after an exit, like `case 1: return 1; break;`.
+  It's a habit from C, where every `case` ends in one, and does no harm.
 
 ## Example
 
