@@ -6,11 +6,11 @@
 //! split a function up rather than a bug.
 //!
 //! See <https://en.wikipedia.org/wiki/Cyclomatic_complexity>.
-use monkey_c_parser::ast::{
-    BinaryOperator, CaseLabel, ElseBranch, Expr, FunctionDecl, IfStmt, Stmt,
-};
+use monkey_c_parser::ast::{BinaryOperator, CaseLabel, Expr, IfStmt, Stmt};
 
 use crate::Diagnostic;
+use crate::function_locals::FunctionLocals;
+use crate::if_chain::IfChain;
 use crate::traverse::{self, Node};
 use crate::visit::LintContext;
 
@@ -29,7 +29,8 @@ impl Default for Options {
     }
 }
 
-pub fn check_function(function: &FunctionDecl, ctx: &LintContext) -> Option<Diagnostic> {
+pub fn check_function(function: &FunctionLocals, ctx: &LintContext) -> Option<Diagnostic> {
+    let function = function.decl;
     let max_complexity = ctx.options.complex_function.max_complexity;
 
     let body = function.body.as_ref()?;
@@ -92,14 +93,15 @@ fn statement_branch_count(stmt: &Stmt) -> usize {
     }
 }
 
-fn if_chain_branches(if_stmt: &IfStmt) -> usize {
-    let else_branches = match &if_stmt.else_branch {
-        Some(ElseBranch::Block(block)) => statement_branches(&block.stmts),
-        Some(ElseBranch::If(inner)) => if_chain_branches(inner),
-        None => 0,
-    };
+/// One for each condition, plus the branches inside every body.
+fn if_chain_branches(head: &IfStmt) -> usize {
+    let chain = IfChain::new(head);
+    let bodies: usize = chain
+        .branches()
+        .map(|branch| statement_branches(&branch.stmts))
+        .sum();
 
-    1 + statement_branches(&if_stmt.then_branch.stmts) + else_branches
+    chain.ifs.len() + bodies
 }
 
 /// The `?:`, `&&` and `||` in every expression of `stmts`.

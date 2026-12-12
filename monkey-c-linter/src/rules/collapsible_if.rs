@@ -31,6 +31,7 @@ use monkey_c_parser::ast::{
     BinaryOperator, BlockStmt, ElseBranch, Expr, IfStmt, Parens, Span, Stmt,
 };
 
+use crate::expressions::{binary_precedence, binds_looser_than};
 use crate::visit::LintContext;
 use crate::{Diagnostic, Edit, Fix, comments};
 
@@ -55,14 +56,14 @@ fn check_collapsible_if(s: &IfStmt, ctx: &LintContext) -> Option<Diagnostic> {
         return None;
     }
 
-    if block_has_comment_around(ctx.source, &s.then_branch, inner.span) {
+    if block_has_comment_around(&s.then_branch, inner.span, ctx) {
         return None;
     }
 
     let combined = format!(
         "{} && {}",
-        condition_text(&s.condition, ctx.source),
-        condition_text(&inner.condition, ctx.source),
+        condition_text(&s.condition, ctx),
+        condition_text(&inner.condition, ctx),
     );
 
     // Two disjoint edits, leaving the (possibly large) body untouched between
@@ -102,7 +103,7 @@ fn check_collapsible_else_if(s: &IfStmt, ctx: &LintContext) -> Option<Diagnostic
     };
 
     let inner = single_if(block)?;
-    if block_has_comment_around(ctx.source, block, inner.span) {
+    if block_has_comment_around(block, inner.span, ctx) {
         return None;
     }
 
@@ -116,7 +117,7 @@ fn check_collapsible_else_if(s: &IfStmt, ctx: &LintContext) -> Option<Diagnostic
         start: else_start,
         end: inner.then_branch.span.start + 1,
     };
-    let inner_header = &ctx.source[inner.span.start..header.end];
+    let inner_header = ctx.between(inner.span.start, header.end);
     let header_edit = Edit {
         span: header,
         replacement: format!("else {inner_header}"),
@@ -132,7 +133,7 @@ fn check_collapsible_else_if(s: &IfStmt, ctx: &LintContext) -> Option<Diagnostic
     Some(
         Diagnostic::new(
             RULE_ELSE_IF,
-            "this `else` block wraps a single `if` and can be written as `else if`",
+            "this `else` block and the `if` inside it can be combined as `else if`",
             header,
         )
         .with_fix(Fix::new(vec![header_edit, close_edit])),
@@ -152,9 +153,9 @@ fn single_if(block: &BlockStmt) -> Option<&IfStmt> {
 /// statement. Those gaps hold only whitespace and comments — the block's sole
 /// statement is `inner` — so a raw scan for comment markers is safe here: no
 /// string literal can appear in those gaps to fool it.
-fn block_has_comment_around(source: &str, block: &BlockStmt, inner: Span) -> bool {
-    let before = &source[block.span.start + 1..inner.start];
-    let after = &source[inner.end..block.span.end - 1];
+fn block_has_comment_around(block: &BlockStmt, inner: Span, ctx: &LintContext) -> bool {
+    let before = ctx.between(block.span.start + 1, inner.start);
+    let after = ctx.between(inner.end, block.span.end - 1);
 
     comments::contains_comment(before) || comments::contains_comment(after)
 }
@@ -163,24 +164,13 @@ fn block_has_comment_around(source: &str, block: &BlockStmt, inner: Span) -> boo
 /// top-level operator binds looser than `&&` (so `a || b` becomes `(a || b)`
 /// before joining). The slice spans the inside of the original parens, so any
 /// comment written inside the condition is preserved.
-fn condition_text(cond: &Parens<Expr>, source: &str) -> String {
-    let inner = source[cond.open + 1..cond.close - 1].trim();
+fn condition_text(cond: &Parens<Expr>, ctx: &LintContext) -> String {
+    let inner = ctx.between(cond.open + 1, cond.close - 1).trim();
 
-    if needs_parens(&cond.inner) {
+    if binds_looser_than(&cond.inner, binary_precedence(&BinaryOperator::And)) {
         format!("({inner})")
     } else {
         inner.to_string()
-    }
-}
-
-/// Whether `expr` needs wrapping parens to keep its meaning when it becomes an
-/// operand of `&&`. True for operators that bind looser than `&&` (`||` / `or`)
-/// and for ternary / assignment, which would otherwise re-associate.
-fn needs_parens(expr: &Expr) -> bool {
-    match expr {
-        Expr::Binary(b) => b.operator.precedence() < BinaryOperator::And.precedence(),
-        Expr::Ternary(_) | Expr::Assign(_) => true,
-        _ => false,
     }
 }
 

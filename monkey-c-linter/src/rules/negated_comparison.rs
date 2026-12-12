@@ -10,6 +10,7 @@
 //! `x == !(a == b)` becomes `x == (a != b)` rather than regrouping.
 use monkey_c_parser::ast::{BinaryExpr, BinaryOperator, Expr, Span, UnaryOperator};
 
+use crate::expressions::{binary_precedence, precedence};
 use crate::snippet::quotable;
 use crate::visit::LintContext;
 use crate::{Diagnostic, Edit, Fix, comments};
@@ -70,7 +71,7 @@ fn fix(
     parent: Option<&Expr>,
     ctx: &LintContext,
 ) -> Option<Fix> {
-    let gap = &ctx.source[unary_span.start + 1..paren_span.start];
+    let gap = ctx.between(unary_span.start + 1, paren_span.start);
     if comments::contains_comment(gap) {
         return None;
     }
@@ -116,13 +117,9 @@ fn fix(
 /// Without parentheses the comparison would regroup under an operator that binds as tight as
 /// `==`, like `x == a != b`, or under another unary, like `!a != b`.
 fn needs_parens(parent: Option<&Expr>) -> bool {
-    match parent {
-        Some(Expr::Binary(binary)) => {
-            binary.operator.precedence() >= BinaryOperator::Eq.precedence()
-        }
-        Some(Expr::Unary(_) | Expr::TypeCast(_)) => true,
-        _ => false,
-    }
+    parent
+        .and_then(precedence)
+        .is_some_and(|precedence| precedence >= binary_precedence(&BinaryOperator::Eq))
 }
 
 #[cfg(test)]

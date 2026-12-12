@@ -14,22 +14,19 @@
 use monkey_c_parser::ast::{ClassDecl, FunctionDecl, Visibility};
 
 use crate::Diagnostic;
+use crate::class_members::ClassMembers;
 use crate::visit::LintContext;
 
 pub const RULE: &str = "unused-private-function";
 
-pub fn check_class(class: &ClassDecl, ctx: &LintContext) -> Vec<Diagnostic> {
-    let Some(members) = ctx.class else {
-        return Vec::new();
-    };
-
-    members
+pub fn check_class(class: &ClassMembers, _ctx: &LintContext) -> Vec<Diagnostic> {
+    class
         .functions()
         .filter(|function| function.modifiers.visibility() == Some(&Visibility::Private))
         // `new` calls `initialize` without naming it.
         .filter(|function| function.name.node != "initialize")
-        .filter(|function| !members.is_referenced(&function.name.node))
-        .map(|function| diagnostic(class, function))
+        .filter(|function| !class.is_referenced(&function.name.node))
+        .map(|function| diagnostic(class.decl, function))
         .collect()
 }
 

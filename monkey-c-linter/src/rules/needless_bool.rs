@@ -116,8 +116,8 @@ fn check_if(if_stmt: &IfStmt, span: Span, negate: bool, ctx: &LintContext) -> Op
 
 /// Left out when a comment sits outside the condition, since the rewrite only keeps the condition.
 fn fix(span: Span, condition: &Span, replacement: String, ctx: &LintContext) -> Option<Fix> {
-    let before = &ctx.source[span.start..condition.start];
-    let after = &ctx.source[condition.end..span.end];
+    let before = ctx.between(span.start, condition.start);
+    let after = ctx.between(condition.end, span.end);
 
     // Around the condition there's no expression besides `true` and `false`, so no string.
     if comments::contains_comment(before) || comments::contains_comment(after) {

@@ -10,5 +10,5 @@ use crate::Diagnostic;
 pub const RULE: &str = "invalid-directive";
 
 pub(crate) fn diagnostic(message: impl Into<String>, span: Span) -> Diagnostic {
-    Diagnostic::new(RULE, message.into(), span)
+    Diagnostic::new(RULE, message, span)
 }

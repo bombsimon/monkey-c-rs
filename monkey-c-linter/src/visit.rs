@@ -1,8 +1,8 @@
 //! A single walk over the AST that calls every rule at the nodes it checks. Adding a rule means
 //! calling its `check_*` function from the matching `dispatch_*` here.
 use monkey_c_parser::ast::{
-    Ast, Binding, CaseLabel, ClassDecl, ElseBranch, EnumDecl, Expr, ForInit, FunctionDecl, IfStmt,
-    ModuleDecl, Span, Stmt, SwitchStmt, TryStmt, VarDecl,
+    Ast, Binding, CaseLabel, ElseBranch, EnumDecl, Expr, ForInit, IfStmt, ModuleDecl, Span, Stmt,
+    SwitchStmt, TryStmt, VarDecl,
 };
 
 use crate::class_members::ClassMembers;
@@ -10,19 +10,33 @@ use crate::function_locals::FunctionLocals;
 use crate::{Diagnostic, rules};
 
 /// What rules can read besides the node they check, such as the source text to build fixes from
-/// and the class and function the node is in.
+/// and where the node is.
 pub struct LintContext<'a> {
     pub source: &'a str,
     pub(crate) options: &'a rules::RuleOptions,
-    pub(crate) class: Option<&'a ClassMembers<'a>>,
-    pub(crate) function: Option<&'a FunctionDecl>,
-    pub(crate) locals: Option<&'a FunctionLocals<'a>>,
+    pub(crate) scope: Scope<'a>,
+}
+
+/// Where a node is declared. Code outside any class or function counts as a module's.
+#[derive(Clone, Copy)]
+pub(crate) enum Scope<'a> {
+    Module,
+    Class(&'a ClassMembers<'a>),
+    Function {
+        function: &'a FunctionLocals<'a>,
+        class: Option<&'a ClassMembers<'a>>,
+    },
 }
 
 impl<'a> LintContext<'a> {
     /// The source text of `span`.
     pub fn text(&self, span: Span) -> &'a str {
-        &self.source[span.start..span.end]
+        self.between(span.start, span.end)
+    }
+
+    /// The source text from `start` up to `end`, for the gaps between nodes.
+    pub fn between(&self, start: usize, end: usize) -> &'a str {
+        &self.source[start..end]
     }
 
     /// The source text of `expr`, without the whitespace around it.
@@ -30,21 +44,23 @@ impl<'a> LintContext<'a> {
         self.text(*expr.span()).trim()
     }
 
-    /// The context for the inside of a class with `members`.
-    fn in_class(&self, members: &'a ClassMembers<'a>) -> Self {
+    /// The context for the inside of `class`.
+    fn in_class(&self, class: &'a ClassMembers<'a>) -> Self {
         Self {
-            class: Some(members),
-            function: None,
-            locals: None,
+            scope: Scope::Class(class),
             ..*self
         }
     }
 
     /// The context for the inside of `function`, which keeps the class it's in.
-    fn in_function(&self, function: &'a FunctionDecl, locals: &'a FunctionLocals<'a>) -> Self {
+    fn in_function(&self, function: &'a FunctionLocals<'a>) -> Self {
+        let class = match self.scope {
+            Scope::Class(class) => Some(class),
+            Scope::Module | Scope::Function { .. } => None,
+        };
+
         Self {
-            function: Some(function),
-            locals: Some(locals),
+            scope: Scope::Function { function, class },
             ..*self
         }
     }
@@ -59,15 +75,13 @@ fn dispatch_module(module: &ModuleDecl, ctx: &LintContext, diags: &mut Vec<Diagn
     diags.extend(rules::naming_convention::check_module(module, ctx));
 }
 
-/// Called with the class's members in `ctx`.
-fn dispatch_class(class: &ClassDecl, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
+fn dispatch_class(class: &ClassMembers, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
     diags.extend(rules::naming_convention::check_class(class, ctx));
     diags.extend(rules::super_initializer_call::check_class(class, ctx));
     diags.extend(rules::unused_private_function::check_class(class, ctx));
 }
 
-/// Called with the function and its locals in `ctx`.
-fn dispatch_function(function: &FunctionDecl, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
+fn dispatch_function(function: &FunctionLocals, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
     diags.extend(rules::complex_function::check_function(function, ctx));
     diags.extend(rules::naming_convention::check_function(function, ctx));
     diags.extend(rules::too_many_arguments::check_function(function, ctx));
@@ -148,20 +162,20 @@ pub fn walk(ast: &Ast, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
             }
         }
         Ast::Class(decl) => {
-            let members = ClassMembers::collect(decl);
-            let class_ctx = ctx.in_class(&members);
+            let class = ClassMembers::collect(decl);
+            let class_ctx = ctx.in_class(&class);
 
-            dispatch_class(decl, &class_ctx, diags);
+            dispatch_class(&class, &class_ctx, diags);
 
             for node in &decl.body {
                 walk(node, &class_ctx, diags);
             }
         }
         Ast::Function(decl) => {
-            let locals = FunctionLocals::collect(decl);
-            let function_ctx = ctx.in_function(decl, &locals);
+            let function = FunctionLocals::collect(decl);
+            let function_ctx = ctx.in_function(&function);
 
-            dispatch_function(decl, &function_ctx, diags);
+            dispatch_function(&function, &function_ctx, diags);
 
             if let Some(body) = &decl.body {
                 walk_stmts(&body.stmts, &function_ctx, diags);

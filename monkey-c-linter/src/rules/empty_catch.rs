@@ -20,7 +20,7 @@ pub fn check_try(try_stmt: &TryStmt, ctx: &LintContext) -> Vec<Diagnostic> {
     try_stmt
         .catches
         .iter()
-        .filter(|catch| blocks::is_empty(&catch.body, ctx.source))
+        .filter(|catch| blocks::is_empty(&catch.body, ctx))
         .map(|catch| {
             Diagnostic::new(
                 RULE,
@@ -33,13 +33,8 @@ pub fn check_try(try_stmt: &TryStmt, ctx: &LintContext) -> Vec<Diagnostic> {
 
 #[cfg(test)]
 mod tests {
-    use monkey_c_parser::parser::Parser;
-
     use super::RULE;
-    use crate::rules::unused_ignore;
-    use crate::suppression::ignore_fix;
-    use crate::test_support::lint_rules;
-    use crate::{apply_fixes, lint};
+    use crate::test_support::{lint_rules, silenced};
 
     /// The source text of each finding in `src`.
     fn flagged(src: &str) -> Vec<&str> {
@@ -103,16 +98,9 @@ mod tests {
     }
 }
 ";
-        let output = Parser::new(src).parse().expect("parse");
-        let finding = lint(&output, src)
-            .into_iter()
-            .find(|finding| finding.rule == RULE)
-            .expect("an empty catch");
-        let fix = ignore_fix(&output, src, &finding).expect("can be ignored");
-        let ignored = apply_fixes(src, [&fix]);
+        let ignored = silenced(src, RULE);
 
         assert!(ignored.contains("} catch (e) { // rafiki: ignore[empty-catch]"));
-        assert!(lint_rules(&ignored, &[RULE, unused_ignore::RULE]).is_empty());
     }
 
     #[test]

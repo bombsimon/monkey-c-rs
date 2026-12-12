@@ -14,7 +14,7 @@ use monkey_c_parser::ast::{AssignOperator, Expr};
 
 use crate::Diagnostic;
 use crate::structural::strip_parens;
-use crate::visit::LintContext;
+use crate::visit::{LintContext, Scope};
 
 pub const RULE: &str = "self-assignment";
 
@@ -52,14 +52,22 @@ fn shadowed_member<'a>(target: &'a Expr, ctx: &LintContext) -> Option<&'a str> {
         return None;
     };
 
+    let Scope::Function {
+        function,
+        class: Some(class),
+    } = ctx.scope
+    else {
+        return None;
+    };
+
     let name = ident.name.as_str();
-    let is_parameter = ctx
-        .function?
+    let is_parameter = function
+        .decl
         .parameters
         .iter()
         .any(|parameter| parameter.name.node == name);
 
-    if !is_parameter || !ctx.class?.declares_variable(name) {
+    if !is_parameter || !class.declares_variable(name) {
         return None;
     }
 

@@ -5,9 +5,10 @@
 //! working when the formatter reflows that node over several lines.
 use std::ops::Range;
 
-use monkey_c_parser::ast::{Ast, CommentStmt, ElseBranch, IfStmt, Span, Stmt};
+use monkey_c_parser::ast::{Ast, CommentStmt, Span, Stmt};
 use monkey_c_parser::parser::ParseOutput;
 
+use crate::if_chain::IfChain;
 use crate::rules::{self, invalid_directive, unused_ignore};
 use crate::{Diagnostic, Fix};
 
@@ -621,7 +622,9 @@ fn collect_stmt(stmt: &Stmt, spans: &mut Vec<Span>) {
 
     match stmt {
         Stmt::Block(block) => collect_stmts(&block.stmts, spans),
-        Stmt::If(s) => collect_if(s, spans),
+        Stmt::If(head) => IfChain::new(head)
+            .branches()
+            .for_each(|branch| collect_stmts(&branch.stmts, spans)),
         Stmt::While(s) => collect_stmts(&s.body.stmts, spans),
         Stmt::DoWhile(s) => collect_stmts(&s.body.stmts, spans),
         Stmt::For(s) => collect_stmts(&s.body.stmts, spans),
@@ -645,21 +648,11 @@ fn collect_stmt(stmt: &Stmt, spans: &mut Vec<Span>) {
     }
 }
 
-fn collect_if(s: &IfStmt, spans: &mut Vec<Span>) {
-    collect_stmts(&s.then_branch.stmts, spans);
-
-    match &s.else_branch {
-        Some(ElseBranch::Block(block)) => collect_stmts(&block.stmts, spans),
-        Some(ElseBranch::If(inner)) => collect_if(inner, spans),
-        None => {}
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{apply_fixes, lint};
-    use monkey_c_parser::parser::Parser;
+    use crate::apply_fixes;
+    use crate::test_support::{ignored, lint_all, lint_where};
 
     fn comment(text: &str) -> CommentStmt {
         CommentStmt {
@@ -689,16 +682,12 @@ mod tests {
 
     /// The rule names of the findings left after suppression.
     fn rules(src: &str) -> Vec<&'static str> {
-        let output = Parser::new(src).parse().expect("parse");
-
-        lint(&output, src).iter().map(|d| d.rule).collect()
+        lint_all(src).iter().map(|d| d.rule).collect()
     }
 
     /// The messages of the findings `rule` reports.
     fn messages(src: &str, rule: &str) -> Vec<String> {
-        let output = Parser::new(src).parse().expect("parse");
-
-        lint(&output, src)
+        lint_all(src)
             .into_iter()
             .filter(|d| d.rule == rule)
             .map(|d| d.message)
@@ -707,8 +696,7 @@ mod tests {
 
     /// `src` after applying every fix once, as `rafiki lint --fix` does.
     fn fixed(src: &str) -> String {
-        let output = Parser::new(src).parse().expect("parse");
-        let findings = lint(&output, src);
+        let findings = lint_all(src);
 
         apply_fixes(src, findings.iter().filter_map(|d| d.fix.as_ref()))
     }
@@ -1042,14 +1030,7 @@ var a = 1; // rafiki: ignore[compound-assignment]
         let src = r#"
 var a = 1; // rafiki: ignore[compound-assignment]
 "#;
-        let output = Parser::new(src).parse().expect("parse");
-
-        let findings = crate::lint_selected(
-            &output,
-            src,
-            &crate::rules::RuleOptions::default(),
-            |rule| rule != "compound-assignment",
-        );
+        let findings = lint_where(src, |rule| rule != "compound-assignment");
 
         assert!(findings.is_empty());
     }
@@ -1059,14 +1040,7 @@ var a = 1; // rafiki: ignore[compound-assignment]
         let src = r#"
 var a = 1; // rafiki: ignore[compound-assignment]
 "#;
-        let output = Parser::new(src).parse().expect("parse");
-
-        let findings = crate::lint_selected(
-            &output,
-            src,
-            &crate::rules::RuleOptions::default(),
-            |rule| rule != unused_ignore::RULE,
-        );
+        let findings = lint_where(src, |rule| rule != unused_ignore::RULE);
 
         assert!(findings.is_empty());
     }
@@ -1328,14 +1302,6 @@ function g() {
 "#;
 
         assert!(messages(src, "invalid-directive").is_empty());
-    }
-
-    /// `src` after silencing its first `rule` finding with [`ignore_fix`].
-    fn ignored(src: &str, rule: &str) -> Option<String> {
-        let output = Parser::new(src).parse().expect("parse");
-        let finding = lint(&output, src).into_iter().find(|d| d.rule == rule)?;
-
-        Some(apply_fixes(src, [&ignore_fix(&output, src, &finding)?]))
     }
 
     #[test]

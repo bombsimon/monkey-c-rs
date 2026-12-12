@@ -1,8 +1,8 @@
 //! An `if` with its `else if`s and `else` as one unit, for rules that compare its branches.
 use monkey_c_parser::ast::{BlockStmt, ElseBranch, IfStmt};
 
+/// The first `if` and each `else if` in order, then the final `else` when there is one.
 pub struct IfChain<'a> {
-    /// The first `if` and each `else if`, in order.
     pub ifs: Vec<&'a IfStmt>,
     pub else_block: Option<&'a BlockStmt>,
 }
@@ -26,6 +26,11 @@ impl<'a> IfChain<'a> {
         Self { ifs, else_block }
     }
 
+    /// The `if` the final `else` belongs to. Never missing, since a chain starts with its head.
+    pub fn last_if(&self) -> &'a IfStmt {
+        self.ifs.last().expect("a chain has at least one `if`")
+    }
+
     /// The body of every branch in order, the `else` last.
     pub fn branches(&self) -> impl Iterator<Item = &'a BlockStmt> + '_ {
         self.ifs
@@ -37,30 +42,21 @@ impl<'a> IfChain<'a> {
 
 #[cfg(test)]
 mod tests {
-    use monkey_c_parser::ast::{Ast, Stmt};
-    use monkey_c_parser::parser::Parser;
+    use monkey_c_parser::ast::Stmt;
 
     use super::IfChain;
+    use crate::test_support::with_first_stmt;
 
     /// The number of `if`s and branches of the chain that is the only statement of a function.
     fn shape(chain: &str) -> (usize, usize) {
-        let src = format!("function f() {{ {chain} }}");
-        let output = Parser::new(&src).parse().expect("parse");
+        with_first_stmt(chain, |stmt| {
+            let Stmt::If(head) = stmt else {
+                panic!("an if");
+            };
+            let chain = IfChain::new(head);
 
-        let Ast::Document(nodes, _) = &output.ast else {
-            panic!("a document");
-        };
-        let Some(Ast::Function(function)) = nodes.first() else {
-            panic!("a function");
-        };
-        let Some(Stmt::If(head)) = function.body.as_ref().and_then(|body| body.stmts.first())
-        else {
-            panic!("an if");
-        };
-
-        let chain = IfChain::new(head);
-
-        (chain.ifs.len(), chain.branches().count())
+            (chain.ifs.len(), chain.branches().count())
+        })
     }
 
     #[test]

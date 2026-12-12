@@ -19,12 +19,16 @@
 use monkey_c_parser::ast::{Binding, VarDecl};
 
 use crate::Diagnostic;
-use crate::visit::LintContext;
+use crate::visit::{LintContext, Scope};
 
 pub const RULE: &str = "local-shadows-member";
 
 pub fn check_var_decl(decl: &VarDecl, ctx: &LintContext) -> Vec<Diagnostic> {
-    let (Some(_), Some(members)) = (ctx.function, ctx.class) else {
+    let Scope::Function {
+        class: Some(members),
+        ..
+    } = ctx.scope
+    else {
         return Vec::new();
     };
 

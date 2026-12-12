@@ -19,41 +19,33 @@
 //!
 //! [conventions]: https://developer.garmin.com/connect-iq/monkey-c/coding-conventions/
 use convert_case::{Case, Casing};
-use monkey_c_parser::ast::{
-    Binding, ClassDecl, EnumDecl, FunctionDecl, ModuleDecl, Span, VarDecl, Visibility,
-};
+use monkey_c_parser::ast::{EnumDecl, ModuleDecl, Span, VarDecl, Visibility};
 
 use crate::Diagnostic;
-use crate::visit::LintContext;
+use crate::class_members::ClassMembers;
+use crate::function_locals::FunctionLocals;
+use crate::visit::{LintContext, Scope};
 
 pub const RULE: &str = "naming-convention";
 
-pub fn check_class(class: &ClassDecl, _ctx: &LintContext) -> Option<Diagnostic> {
-    pascal(
-        &class.name.node,
-        header_span(class.span, class.brace_start),
-        "class",
-    )
+/// A finding for a name and its span when the name breaks a convention, labelled by what it names.
+type Requirement = fn(&str, Span, &str) -> Option<Diagnostic>;
+
+pub fn check_class(class: &ClassMembers, _ctx: &LintContext) -> Option<Diagnostic> {
+    let class = class.decl;
+    require_pascal(&class.name.node, class.header_span(), "class")
 }
 
 pub fn check_module(module: &ModuleDecl, _ctx: &LintContext) -> Option<Diagnostic> {
-    pascal(
-        &module.name.node,
-        header_span(module.span, module.brace_start),
-        "module",
-    )
+    require_pascal(&module.name.node, module.header_span(), "module")
 }
 
-pub fn check_function(function: &FunctionDecl, _ctx: &LintContext) -> Vec<Diagnostic> {
-    let name = camel(
-        &function.name.node,
-        header_span(function.span, function.parameters.open),
-        "function",
-    );
-    let parameters =
-        function.parameters.inner.iter().filter_map(|parameter| {
-            camel(&parameter.name.node, parameter.span, "function parameter")
-        });
+pub fn check_function(function: &FunctionLocals, _ctx: &LintContext) -> Vec<Diagnostic> {
+    let function = function.decl;
+    let name = require_camel(&function.name.node, function.header_span(), "function");
+    let parameters = function.parameters.inner.iter().filter_map(|parameter| {
+        require_camel(&parameter.name.node, parameter.span, "function parameter")
+    });
 
     name.into_iter().chain(parameters).collect()
 }
@@ -62,67 +54,79 @@ pub fn check_function(function: &FunctionDecl, _ctx: &LintContext) -> Vec<Diagno
 /// where it's declared.
 pub fn check_var_decl(decl: &VarDecl, ctx: &LintContext) -> Vec<Diagnostic> {
     let private = is_non_public(decl.modifiers.visibility());
-    let check = |binding: &Binding| match (ctx.function, ctx.class) {
-        (Some(_), _) => camel(&binding.name.node, binding.span, "local variable"),
-        (None, Some(_)) if private => {
-            underscore_camel(&binding.name.node, binding.span, "private class member")
-        }
-        (None, Some(_)) => camel(&binding.name.node, binding.span, "public class member"),
-        (None, None) => camel(&binding.name.node, binding.span, "module variable"),
+    let (require, label): (Requirement, &str) = match ctx.scope {
+        Scope::Function { .. } => (require_camel, "local variable"),
+        Scope::Class(_) if private => (require_underscore_camel, "private class member"),
+        Scope::Class(_) => (require_camel, "public class member"),
+        Scope::Module => (require_camel, "module variable"),
     };
 
-    decl.bindings.iter().filter_map(check).collect()
+    decl.bindings
+        .iter()
+        .filter_map(|binding| require(&binding.name.node, binding.span, label))
+        .collect()
 }
 
-pub fn check_enum(e: &EnumDecl, _ctx: &LintContext) -> Vec<Diagnostic> {
-    let mut diags = Vec::new();
+pub fn check_enum(enum_decl: &EnumDecl, _ctx: &LintContext) -> Vec<Diagnostic> {
+    let variants: Vec<Diagnostic> = enum_decl
+        .variants
+        .iter()
+        .filter_map(|variant| require_screaming_snake(&variant.name, variant.span))
+        .collect();
 
-    let mut all_screaming = true;
-    for v in &e.variants {
-        if !is_screaming_snake(&v.name) {
-            let suggested = v.name.to_case(Case::UpperSnake);
-            diags.push(Diagnostic::new(
-                RULE,
-                format!(
-                    "enum variant `{}` should be SCREAMING_SNAKE_CASE, like `{suggested}`",
-                    v.name
-                ),
-                v.span,
-            ));
-            all_screaming = false;
-        }
+    // A misnamed variant would make the prefix comparison meaningless.
+    if !variants.is_empty() {
+        return variants;
     }
 
-    // Common-prefix check only makes sense when there are at least two
-    // variants and they each already pass the SCREAMING_SNAKE check — a
-    // malformed variant would dominate any prefix comparison.
-    if e.variants.len() < 2 || !all_screaming {
-        return diags;
-    }
+    common_prefix(enum_decl).into_iter().collect()
+}
 
-    let Some(prefix_end) = e.variants[0].name.find('_') else {
-        diags.push(Diagnostic::new(
-            RULE,
-            "enum variants should share a common `<PREFIX>_` prefix",
-            e.span,
-        ));
-
-        return diags;
+/// Flags an enum whose variants don't all start with the first variant's `PREFIX_`.
+fn common_prefix(enum_decl: &EnumDecl) -> Option<Diagnostic> {
+    let [first, _, ..] = enum_decl.variants.items.as_slice() else {
+        return None;
     };
 
-    let prefix = &e.variants[0].name[..=prefix_end];
-    if !e.variants.iter().all(|v| v.name.starts_with(prefix)) {
-        diags.push(Diagnostic::new(
+    let Some(prefix_end) = first.name.find('_') else {
+        return Some(Diagnostic::new(
             RULE,
-            format!("enum variants should all share the same `{prefix}` prefix"),
-            e.span,
+            "enum variants should share a common prefix ending in `_`",
+            enum_decl.span,
         ));
+    };
+
+    let prefix = &first.name[..=prefix_end];
+    if enum_decl
+        .variants
+        .iter()
+        .all(|variant| variant.name.starts_with(prefix))
+    {
+        return None;
     }
 
-    diags
+    Some(Diagnostic::new(
+        RULE,
+        format!("enum variants should share a common prefix, like `{prefix}`"),
+        enum_decl.span,
+    ))
 }
 
-fn pascal(name: &str, span: Span, label: &str) -> Option<Diagnostic> {
+fn require_screaming_snake(name: &str, span: Span) -> Option<Diagnostic> {
+    if is_screaming_snake(name) {
+        return None;
+    }
+
+    let suggested = name.to_case(Case::UpperSnake);
+
+    Some(Diagnostic::new(
+        RULE,
+        format!("enum variant `{name}` should be SCREAMING_SNAKE_CASE, like `{suggested}`"),
+        span,
+    ))
+}
+
+fn require_pascal(name: &str, span: Span, label: &str) -> Option<Diagnostic> {
     if is_pascal(name) {
         return None;
     }
@@ -136,7 +140,7 @@ fn pascal(name: &str, span: Span, label: &str) -> Option<Diagnostic> {
     ))
 }
 
-fn camel(name: &str, span: Span, label: &str) -> Option<Diagnostic> {
+fn require_camel(name: &str, span: Span, label: &str) -> Option<Diagnostic> {
     if is_camel(name) {
         return None;
     }
@@ -150,7 +154,7 @@ fn camel(name: &str, span: Span, label: &str) -> Option<Diagnostic> {
     ))
 }
 
-fn underscore_camel(name: &str, span: Span, label: &str) -> Option<Diagnostic> {
+fn require_underscore_camel(name: &str, span: Span, label: &str) -> Option<Diagnostic> {
     if is_underscore_camel(name) {
         return None;
     }
@@ -193,16 +197,6 @@ fn is_non_public(vis: Option<&Visibility>) -> bool {
         vis,
         Some(Visibility::Private | Visibility::Protected | Visibility::Hidden)
     )
-}
-
-/// Span covering the declaration header (from the keyword to just before
-/// the opening brace), used to anchor a diagnostic on the name itself
-/// rather than the whole body.
-fn header_span(span: Span, brace_start: usize) -> Span {
-    Span {
-        start: span.start,
-        end: brace_start,
-    }
 }
 
 #[cfg(test)]

@@ -9,6 +9,7 @@ use crate::structural::strip_parens;
 use crate::traverse::{self, Node};
 
 pub struct ClassMembers<'a> {
+    pub decl: &'a ClassDecl,
     variables: Vec<&'a Binding>,
     functions: Vec<&'a FunctionDecl>,
     assigned: HashSet<&'a str>,
@@ -41,6 +42,7 @@ impl<'a> ClassMembers<'a> {
         }
 
         Self {
+            decl: class,
             variables,
             functions,
             assigned,

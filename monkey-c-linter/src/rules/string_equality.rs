@@ -48,10 +48,12 @@ pub fn check_expr(expr: &Expr, ctx: &LintContext) -> Option<Diagnostic> {
     let full = ctx.text(binary.span);
     let message = match (quotable(full), quotable(&replacement)) {
         (Some(full), Some(replacement)) => {
-            format!("`{full}` compares a String by reference and is {outcome}, use `{replacement}`")
+            format!(
+                "`{full}` compares a `String` by reference and is {outcome}, use `{replacement}`"
+            )
         }
         _ => format!(
-            "this `{}` compares a String by reference and is {outcome}, use `equals()`",
+            "this `{}` compares a `String` by reference and is {outcome}, use `equals()`",
             binary.operator.as_str()
         ),
     };
@@ -110,11 +112,11 @@ mod tests {
         for (expr, expected) in [
             (
                 r#"a == "x""#,
-                r#"`a == "x"` compares a String by reference and is never true, use `"x".equals(a)`"#,
+                r#"`a == "x"` compares a `String` by reference and is never true, use `"x".equals(a)`"#,
             ),
             (
                 r#"a != "x""#,
-                r#"`a != "x"` compares a String by reference and is always true, use `!"x".equals(a)`"#,
+                r#"`a != "x"` compares a `String` by reference and is always true, use `!"x".equals(a)`"#,
             ),
         ] {
             let src = format!("function f() {{ return {expr}; }}");

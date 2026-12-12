@@ -29,7 +29,7 @@ pub const RULE: &str = "redundant-else";
 pub fn check_if_chain(head: &IfStmt, ctx: &LintContext) -> Option<Diagnostic> {
     let chain = IfChain::new(head);
     let block = chain.else_block?;
-    let current = chain.ifs.last()?;
+    let last_if = chain.last_if();
 
     let mut exits = Vec::new();
     for if_stmt in &chain.ifs {
@@ -39,19 +39,18 @@ pub fn check_if_chain(head: &IfStmt, ctx: &LintContext) -> Option<Diagnostic> {
         }
     }
 
-    let else_start = current.else_kw_start?;
+    let else_start = last_if.else_kw_start?;
     let span = Span {
         start: else_start,
         end: else_start + "else".len(),
     };
 
     // The gap between `}` and the `else` block holds only whitespace, comments and `else`.
-    let fix = if comments::contains_comment(
-        &ctx.source[current.then_branch.span.end..block.span.start],
-    ) {
+    let gap = ctx.between(last_if.then_branch.span.end, block.span.start);
+    let fix = if comments::contains_comment(gap) {
         None
     } else {
-        unwrap_else_block(current, block, ctx)
+        unwrap_else_block(last_if, block, ctx)
     };
 
     let message = format!(
@@ -94,7 +93,7 @@ fn unwrap_else_block(owner: &IfStmt, block: &BlockStmt, ctx: &LintContext) -> Op
         return None;
     }
 
-    let body = &ctx.source[block.span.start + 1..block.span.end - 1];
+    let body = ctx.between(block.span.start + 1, block.span.end - 1);
     let content_end = block.span.start + 1 + body.trim_end().len();
 
     let open = Edit {

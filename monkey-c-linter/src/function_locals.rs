@@ -9,6 +9,7 @@ use crate::structural::strip_parens;
 use crate::traverse::{self, Node};
 
 pub struct FunctionLocals<'a> {
+    pub decl: &'a FunctionDecl,
     declarations: Vec<&'a VarDecl>,
     parameters: HashSet<&'a str>,
     read: HashSet<&'a str>,
@@ -18,6 +19,7 @@ pub struct FunctionLocals<'a> {
 impl<'a> FunctionLocals<'a> {
     pub fn collect(function: &'a FunctionDecl) -> Self {
         let mut locals = Self {
+            decl: function,
             declarations: Vec::new(),
             parameters: function
                 .parameters
@@ -117,22 +119,12 @@ fn collect_self_reads(name: &str, value: &Expr, writes: &mut HashSet<usize>) {
 
 #[cfg(test)]
 mod tests {
-    use monkey_c_parser::ast::Ast;
-    use monkey_c_parser::parser::Parser;
-
     use super::FunctionLocals;
+    use crate::test_support::with_first_function;
 
     /// Runs `check` on the locals of the only function in `src`.
     fn with_locals(src: &str, check: impl Fn(&FunctionLocals)) {
-        let output = Parser::new(src).parse().expect("parse");
-        let Ast::Document(nodes, _) = &output.ast else {
-            panic!("a document");
-        };
-        let Some(Ast::Function(function)) = nodes.first() else {
-            panic!("a function");
-        };
-
-        check(&FunctionLocals::collect(function));
+        with_first_function(src, |function| check(&FunctionLocals::collect(function)));
     }
 
     #[test]

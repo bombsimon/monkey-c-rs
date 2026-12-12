@@ -13,20 +13,20 @@
 //!
 //! A class that extends a base but does *not* override `initialize` is
 //! left alone — Monkey C's implicit no-op constructor still chains.
-use monkey_c_parser::ast::{BlockStmt, ClassDecl, Expr};
+use monkey_c_parser::ast::{BlockStmt, Expr};
 
 use crate::Diagnostic;
+use crate::class_members::ClassMembers;
 use crate::traverse::{self, Node};
 use crate::visit::LintContext;
 
 pub const RULE: &str = "super-initializer-call";
 
-pub fn check_class(class: &ClassDecl, ctx: &LintContext) -> Option<Diagnostic> {
-    let extends = class.extends.as_ref().map(|e| e.node.as_str())?;
+pub fn check_class(class: &ClassMembers, _ctx: &LintContext) -> Option<Diagnostic> {
+    let extends = class.decl.extends.as_ref().map(|e| e.node.as_str())?;
     let parent_last = extends.rsplit('.').next().unwrap_or(extends);
 
-    let init = ctx
-        .class?
+    let init = class
         .functions()
         .find(|function| function.name.node == "initialize")?;
 
@@ -42,7 +42,7 @@ pub fn check_class(class: &ClassDecl, ctx: &LintContext) -> Option<Diagnostic> {
         RULE,
         format!(
             "`{}.initialize` never calls `{}.initialize`, which Monkey C doesn't do for you",
-            class.name.node, parent_last
+            class.decl.name.node, parent_last
         ),
         init.span,
     ))

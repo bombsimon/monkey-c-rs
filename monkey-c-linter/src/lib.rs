@@ -148,9 +148,7 @@ pub fn lint_selected(
     let ctx = LintContext {
         source,
         options,
-        class: None,
-        function: None,
-        locals: None,
+        scope: visit::Scope::Module,
     };
     let mut diags = Vec::new();
     visit::walk(&output.ast, &ctx, &mut diags);
@@ -215,10 +213,24 @@ mod tests {
 
 #[cfg(test)]
 mod test_support {
+    use monkey_c_parser::ast::{Ast, FunctionDecl, Stmt};
     use monkey_c_parser::parser::Parser;
 
-    use crate::rules::RuleOptions;
+    use crate::rules::{RuleOptions, unused_ignore};
+    use crate::suppression::ignore_fix;
     use crate::{Diagnostic, apply_fixes, lint_selected};
+
+    /// The findings in `src` of the rules `selected` accepts.
+    pub(crate) fn lint_where(src: &str, selected: impl Fn(&str) -> bool) -> Vec<Diagnostic> {
+        let output = Parser::new(src).parse().expect("parse");
+
+        lint_selected(&output, src, &RuleOptions::default(), selected)
+    }
+
+    /// The findings of every rule in `src`.
+    pub(crate) fn lint_all(src: &str) -> Vec<Diagnostic> {
+        lint_where(src, |_| true)
+    }
 
     /// The findings of `rules` in `src`.
     pub(crate) fn lint_rules(src: &str, rules: &[&str]) -> Vec<Diagnostic> {
@@ -234,6 +246,53 @@ mod test_support {
         let output = Parser::new(src).parse().expect("parse");
 
         lint_selected(&output, src, options, |rule| rules.contains(&rule))
+    }
+
+    /// `src` after silencing its first `rule` finding with [`ignore_fix`].
+    pub(crate) fn ignored(src: &str, rule: &str) -> Option<String> {
+        let output = Parser::new(src).parse().expect("parse");
+        let finding = lint_all(src).into_iter().find(|d| d.rule == rule)?;
+
+        Some(apply_fixes(src, [&ignore_fix(&output, src, &finding)?]))
+    }
+
+    /// `src` after silencing its first `rule` finding, checked to leave neither that finding nor
+    /// an `unused-ignore` one behind.
+    pub(crate) fn silenced(src: &str, rule: &str) -> String {
+        let silenced = ignored(src, rule).expect("can be ignored");
+
+        assert!(
+            lint_rules(&silenced, &[rule, unused_ignore::RULE]).is_empty(),
+            "{silenced}"
+        );
+
+        silenced
+    }
+
+    /// `check` applied to the first function in `src`.
+    pub(crate) fn with_first_function<T>(src: &str, check: impl FnOnce(&FunctionDecl) -> T) -> T {
+        let output = Parser::new(src).parse().expect("parse");
+        let Ast::Document(nodes, _) = &output.ast else {
+            panic!("a document");
+        };
+        let Some(Ast::Function(function)) = nodes.first() else {
+            panic!("a function");
+        };
+
+        check(function)
+    }
+
+    /// `check` applied to the first statement of `body`, parsed as the body of a function.
+    pub(crate) fn with_first_stmt<T>(body: &str, check: impl FnOnce(&Stmt) -> T) -> T {
+        let src = format!("function f() {{ {body} }}");
+
+        with_first_function(&src, |function| {
+            let Some(stmt) = function.body.as_ref().and_then(|body| body.stmts.first()) else {
+                panic!("a statement");
+            };
+
+            check(stmt)
+        })
     }
 
     /// `src` with the fixes for the findings of `rules` applied.
