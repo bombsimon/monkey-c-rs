@@ -10,8 +10,8 @@
 //! }
 //! ```
 //!
-//! When both branches are the same the condition doesn't matter, which is usually a copy-paste
-//! error where one branch was meant to differ. Branches are compared structurally, so comments and
+//! When both branches are the same the condition doesn't matter. That can be a copy-paste error
+//! where one branch was meant to differ, or branches that are deliberately alike. Branches are compared structurally, so comments and
 //! formatting don't hide a match. `switch` arms are left alone since they're often grouped on
 //! purpose.
 use monkey_c_parser::ast::{BlockStmt, ElseBranch, Expr, IfStmt};
@@ -46,9 +46,7 @@ pub fn check_if(head: &IfStmt, _ctx: &LintContext) -> Vec<Diagnostic> {
         .filter(|pair| !pair[1].stmts.is_empty() && stmts_eq(&pair[0].stmts, &pair[1].stmts))
         .map(|pair| Diagnostic {
             rule: RULE,
-            message:
-                "this branch has the same body as the one before it - likely a copy-paste error"
-                    .to_string(),
+            message: "this branch has the same body as the one before it".to_string(),
             span: pair[1].span,
             fix: None,
         })
@@ -66,7 +64,7 @@ pub fn check_expr(expr: &Expr, _ctx: &LintContext) -> Vec<Diagnostic> {
 
     vec![Diagnostic {
         rule: RULE,
-        message: "both branches of this ternary are the same - likely a copy-paste error"
+        message: "both branches of this ternary are the same, so the condition has no effect"
             .to_string(),
         span: *expr.span(),
         fix: None,
