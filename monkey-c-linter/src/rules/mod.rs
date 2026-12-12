@@ -10,6 +10,7 @@ pub mod empty_if_else;
 pub mod if_same_then_else;
 pub mod ifs_same_cond;
 pub mod invalid_directive;
+pub mod lang_format_arguments;
 pub mod local_shadows_member;
 pub mod naming_convention;
 pub mod needless_bool;
@@ -117,6 +118,12 @@ pub const ALL: &[Rule] = &[
     Rule {
         name: invalid_directive::RULE,
         summary: "A `rafiki:` comment that isn't a valid directive",
+        fix: FixAvailability::None,
+        enabled_by_default: true,
+    },
+    Rule {
+        name: lang_format_arguments::RULE,
+        summary: "A `Lang.format` call whose placeholders don't match its arguments",
         fix: FixAvailability::None,
         enabled_by_default: true,
     },

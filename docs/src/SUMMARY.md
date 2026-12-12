@@ -21,6 +21,7 @@
     - [if-same-then-else](linter/rules/if-same-then-else/README.md)
     - [ifs-same-cond](linter/rules/ifs-same-cond/README.md)
     - [invalid-directive](linter/rules/invalid-directive/README.md)
+    - [lang-format-arguments](linter/rules/lang-format-arguments/README.md)
     - [local-shadows-member](linter/rules/local-shadows-member/README.md)
     - [naming-convention](linter/rules/naming-convention/README.md)
     - [needless-bool](linter/rules/needless-bool/README.md)
