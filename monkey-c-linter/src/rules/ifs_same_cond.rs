@@ -12,8 +12,8 @@
 //! the earlier one already matched.
 //!
 //! Conditions are compared structurally, so formatting differences don't hide a duplicate — `a ==
-//! b` matches `a==b`. Conditions that aren't pure, like a call or `i++`, are ignored since two
-//! structurally identical copies need not evaluate to the same value.
+//! b` matches `a==b`. Only the conditions before the first one that isn't pure, like a call or
+//! `i++`, are compared, since it can change what every condition after it evaluates to.
 use monkey_c_parser::ast::IfStmt;
 
 use crate::Diagnostic;
@@ -25,13 +25,11 @@ pub const RULE: &str = "ifs-same-cond";
 
 pub fn check_if_chain(head: &IfStmt, _ctx: &LintContext) -> Vec<Diagnostic> {
     let chain = IfChain::new(head);
-    // A condition with side effects can give a different value each time, so a structural match
-    // doesn't imply the same value.
     let conditions = chain
         .ifs
         .iter()
         .map(|if_stmt| &if_stmt.condition.inner)
-        .filter(|condition| is_pure(condition));
+        .take_while(|condition| is_pure(condition));
 
     repeats(conditions, expr_eq)
         .into_iter()
@@ -85,6 +83,8 @@ mod tests {
             "if (i++ > 0) { x(); } else if (i++ > 0) { y(); }",
             "if (--i > 0) { x(); } else if (--i > 0) { y(); }",
             "if ((i = next) > 0) { x(); } else if ((i = next) > 0) { y(); }",
+            // A call between them can change what the repeated condition reads.
+            "if (a) { x(); } else if (reset()) { y(); } else if (a) { z(); }",
             // Separate `if`s aren't a chain, since the first can fall through to the second.
             "if (a) { x(); } if (a) { y(); }",
         ] {
