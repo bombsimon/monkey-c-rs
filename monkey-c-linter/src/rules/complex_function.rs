@@ -1,9 +1,11 @@
 //! `complex-function` - flag a function whose cyclomatic complexity is over [`MAX_COMPLEXITY`].
 //!
 //! Complexity starts at 1, and each `if`, `else if`, `case`, loop, `catch`, `?:`, `&&` and `||`
-//! adds one, like ruff's `C901` and eslint's `complexity`. `default` and `else` don't add any,
-//! since they're the path taken when nothing else is. Off by default, since it's a hint to split a
-//! function up rather than a bug.
+//! adds one, like eslint's `complexity`. `default` and `else` don't add any, since they're the
+//! path taken when nothing else is. Off by default, like in ruff and eslint, since it's a hint to
+//! split a function up rather than a bug.
+//!
+//! See <https://en.wikipedia.org/wiki/Cyclomatic_complexity>.
 use monkey_c_parser::ast::{Ast, BinaryOperator, CaseLabel, ElseBranch, Expr, IfStmt, Stmt};
 
 use crate::Diagnostic;
@@ -12,7 +14,7 @@ use crate::visit::LintContext;
 
 pub const RULE: &str = "complex-function";
 
-/// The same limit as ruff's `max-complexity` and eslint's `complexity`.
+/// McCabe's original limit, which is also ruff's default `max-complexity`.
 pub const MAX_COMPLEXITY: usize = 10;
 
 pub fn check_ast(ast: &Ast, _ctx: &LintContext) -> Option<Diagnostic> {

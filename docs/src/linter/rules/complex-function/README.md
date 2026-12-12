@@ -1,6 +1,8 @@
 # `complex-function`
 
-Flags a function with a cyclomatic complexity over 10.
+Flags a function with a
+[cyclomatic complexity](https://en.wikipedia.org/wiki/Cyclomatic_complexity)
+over 10.
 
 This rule is off by default, since it's a hint to split a function up rather
 than a bug. Turn it on with
@@ -12,10 +14,11 @@ Functions with many branches are hard to read and test.
 
 ## What it flags
 
-Functions whose cyclomatic complexity is over 10, the same limit as `ruff` and
-`eslint`. It starts at 1 and each `if`, `else if`, `case`, loop, `catch`, `?:`,
-`&&` and `||` adds one. `else` and `default` don't, since they're the path
-taken when nothing else is. The limit can't be changed yet.
+Functions whose cyclomatic complexity is over 10, the limit McCabe proposed
+with the metric and `ruff`'s default. It starts at 1 and each `if`, `else if`,
+`case`, loop, `catch`, `?:`, `&&` and `||` adds one, the same as `eslint`'s
+`complexity`. `else` and `default` don't, since they're the path taken when
+nothing else is. The limit can't be changed yet.
 
 ## Example
 
