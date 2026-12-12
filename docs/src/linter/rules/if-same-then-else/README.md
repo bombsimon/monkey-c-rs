@@ -4,8 +4,10 @@ Flags an `if` / `else` or a ternary where both branches do the same thing.
 
 ## Why
 
-When both branches are the same, the condition doesn't matter. It's usually a
-copy and paste mistake where one branch was meant to differ.
+When both branches are the same, the condition doesn't matter. That can be a
+copy and paste mistake where one branch was meant to differ, or branches kept
+alike on purpose, like a lookup table where some entries share a value. Either
+way it's worth a look, and the deliberate ones can usually be merged.
 [`ifs-same-cond`](../ifs-same-cond) catches the same mistake in conditions.
 
 ## What it flags
