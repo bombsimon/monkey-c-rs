@@ -14,7 +14,9 @@ checked on its own.
 
 ## What it leaves alone
 
-A `catch` with a comment explaining why the error is ignored.
+A `catch` with a comment explaining why the error is ignored. A
+`rafiki: ignore` comment doesn't count as one, so the comment silencing a
+finding doesn't make it look unused.
 
 ## Example
 

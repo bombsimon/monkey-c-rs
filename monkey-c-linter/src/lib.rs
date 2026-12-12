@@ -18,6 +18,7 @@
 //! look at comments for that.
 mod blocks;
 mod class_members;
+mod comments;
 pub mod rules;
 mod structural;
 pub mod suppression;
