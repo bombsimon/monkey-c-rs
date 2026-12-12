@@ -33,6 +33,12 @@ rafiki lint --fix
 rafiki fmt
 ```
 
+`--fix` lints and fixes again until nothing more can be fixed, so it also
+applies fixes that overlapped another one or that only show up after another
+fix, like merging two `if`s and then simplifying the result. It stops after 10
+passes, which would mean two fixes keep undoing each other, and asks you to
+report it.
+
 A fix only changes the code the finding is about and leaves the rest as it is,
 so run the formatter afterwards to tidy up the layout. Findings without a fix
 are still reported, and the command exits with `1` while any remain.
