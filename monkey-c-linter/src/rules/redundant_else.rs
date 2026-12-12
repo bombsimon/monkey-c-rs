@@ -19,7 +19,7 @@
 use monkey_c_parser::ast::{BlockStmt, ElseBranch, IfStmt, Span, Stmt};
 
 use crate::visit::LintContext;
-use crate::{Diagnostic, Edit, Fix};
+use crate::{Diagnostic, Edit, Fix, comments};
 
 pub const RULE: &str = "redundant-else";
 
@@ -47,7 +47,10 @@ pub fn check_if_chain(head: &IfStmt, ctx: &LintContext) -> Option<Diagnostic> {
         end: else_start + "else".len(),
     };
 
-    let fix = if has_comment(&ctx.source[current.then_branch.span.end..block.span.start]) {
+    // The gap between `}` and the `else` block holds only whitespace, comments and `else`.
+    let fix = if comments::contains_comment(
+        &ctx.source[current.then_branch.span.end..block.span.start],
+    ) {
         None
     } else {
         unwrap_else_block(current, block, ctx)
@@ -110,12 +113,6 @@ fn unwrap_else_block(owner: &IfStmt, block: &BlockStmt, ctx: &LintContext) -> Op
     };
 
     Some(Fix::new(vec![open, close]))
-}
-
-/// Whether `text` has a comment. Only called on the gap between `}` and the `else` branch, which
-/// holds nothing but whitespace, comments and the `else` keyword, so no string can fool it.
-fn has_comment(text: &str) -> bool {
-    text.contains("//") || text.contains("/*")
 }
 
 #[cfg(test)]

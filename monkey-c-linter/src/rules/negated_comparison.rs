@@ -12,7 +12,7 @@ use monkey_c_parser::ast::{BinaryExpr, BinaryOperator, Expr, Span, UnaryOperator
 
 use crate::snippet::quotable;
 use crate::visit::LintContext;
-use crate::{Diagnostic, Edit, Fix};
+use crate::{Diagnostic, Edit, Fix, comments};
 
 pub const RULE: &str = "negated-comparison";
 
@@ -71,7 +71,7 @@ fn fix(
     ctx: &LintContext,
 ) -> Option<Fix> {
     let gap = &ctx.source[unary_span.start + 1..paren_span.start];
-    if gap.contains("//") || gap.contains("/*") {
+    if comments::contains_comment(gap) {
         return None;
     }
 

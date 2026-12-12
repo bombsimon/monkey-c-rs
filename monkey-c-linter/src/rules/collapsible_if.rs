@@ -32,7 +32,7 @@ use monkey_c_parser::ast::{
 };
 
 use crate::visit::LintContext;
-use crate::{Diagnostic, Edit, Fix};
+use crate::{Diagnostic, Edit, Fix, comments};
 
 pub const RULE_IF: &str = "collapsible-if";
 pub const RULE_ELSE_IF: &str = "collapsible-else-if";
@@ -149,11 +149,7 @@ fn block_has_comment_around(source: &str, block: &BlockStmt, inner: Span) -> boo
     let before = &source[block.span.start + 1..inner.start];
     let after = &source[inner.end..block.span.end - 1];
 
-    has_comment(before) || has_comment(after)
-}
-
-fn has_comment(s: &str) -> bool {
-    s.contains("//") || s.contains("/*")
+    comments::contains_comment(before) || comments::contains_comment(after)
 }
 
 /// The text of a parenthesised condition, re-wrapped in parens only when its

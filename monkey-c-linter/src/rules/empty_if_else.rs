@@ -14,7 +14,7 @@
 use monkey_c_parser::ast::{ElseBranch, IfStmt, Span};
 
 use crate::visit::LintContext;
-use crate::{Diagnostic, Fix, blocks};
+use crate::{Diagnostic, Fix, blocks, comments};
 
 pub const RULE: &str = "empty-if-else";
 
@@ -44,8 +44,7 @@ pub fn check_if(if_stmt: &IfStmt, ctx: &LintContext) -> Vec<Diagnostic> {
 
         // A comment between the `if` block and the `else` would go with it.
         let between = &ctx.source[removed.start..else_start];
-        let fix =
-            (!between.contains("//") && !between.contains("/*")).then(|| Fix::single(removed, ""));
+        let fix = (!comments::contains_comment(between)).then(|| Fix::single(removed, ""));
 
         diags.push(
             Diagnostic::new(

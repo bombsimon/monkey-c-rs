@@ -26,7 +26,7 @@ use monkey_c_parser::ast::{
 use crate::rules::bool_comparison::needs_parens_under_not;
 use crate::snippet::quotable;
 use crate::visit::LintContext;
-use crate::{Diagnostic, Fix};
+use crate::{Diagnostic, Fix, comments};
 
 pub const RULE: &str = "needless-bool";
 
@@ -124,17 +124,12 @@ fn fix(span: Span, condition: &Span, replacement: String, ctx: &LintContext) -> 
     let before = &ctx.source[span.start..condition.start];
     let after = &ctx.source[condition.end..span.end];
 
-    if has_comment(before) || has_comment(after) {
+    // Around the condition there's no expression besides `true` and `false`, so no string.
+    if comments::contains_comment(before) || comments::contains_comment(after) {
         return None;
     }
 
     Some(Fix::single(span, replacement))
-}
-
-/// Only called on code around the condition that holds no expressions besides `true` and `false`,
-/// so no string can fool it.
-fn has_comment(text: &str) -> bool {
-    text.contains("//") || text.contains("/*")
 }
 
 fn condition_text(condition: &Expr, negate: bool, ctx: &LintContext) -> String {
