@@ -10,7 +10,7 @@ use crate::traverse::{self, Node};
 
 pub struct FunctionLocals<'a> {
     declarations: Vec<&'a VarDecl>,
-    names: HashSet<&'a str>,
+    parameters: HashSet<&'a str>,
     read: HashSet<&'a str>,
     assigned: HashSet<&'a str>,
 }
@@ -19,7 +19,7 @@ impl<'a> FunctionLocals<'a> {
     pub fn collect(function: &'a FunctionDecl) -> Self {
         let mut locals = Self {
             declarations: Vec::new(),
-            names: function
+            parameters: function
                 .parameters
                 .inner
                 .iter()
@@ -38,14 +38,7 @@ impl<'a> FunctionLocals<'a> {
         let mut writes = HashSet::new();
 
         traverse::stmts(&body.stmts, &mut |node| match node {
-            Node::Var(decl) => {
-                locals.declarations.push(decl);
-                locals.names.extend(
-                    decl.bindings
-                        .iter()
-                        .map(|binding| binding.name.node.as_str()),
-                );
-            }
+            Node::Var(decl) => locals.declarations.push(decl),
             // `x++` inside an expression, like `g(x++)`, reads `x` as well.
             Node::ExprStmt(stmt) => {
                 if let Expr::Unary(unary) = &stmt.expr
@@ -79,9 +72,15 @@ impl<'a> FunctionLocals<'a> {
         self.declarations.iter().copied()
     }
 
-    /// Whether `name` is a parameter or a `var` declared anywhere in the body.
-    pub fn declares(&self, name: &str) -> bool {
-        self.names.contains(name)
+    /// Whether `name` at `position` can be a local: a parameter, or a `var` declared earlier in the
+    /// body. Before its `var`, monkeyc resolves the name to a member of the class instead.
+    pub fn declares_before(&self, name: &str, position: usize) -> bool {
+        self.parameters.contains(name)
+            || self
+                .declarations
+                .iter()
+                .flat_map(|decl| decl.bindings.iter())
+                .any(|binding| binding.name.node == name && binding.name.span.start < position)
     }
 
     /// Whether a bare `name` is used for its value anywhere in the body, other than to compute a new
@@ -138,17 +137,28 @@ mod tests {
 
     #[test]
     fn declares_parameters_and_nested_vars() {
-        with_locals(
-            "function f(a) { var b = 1; if (c) { var d; } for (var e = 0; ; ) {} }",
-            |locals| {
-                for name in ["a", "b", "d", "e"] {
-                    assert!(locals.declares(name), "{name}");
-                }
+        let src = "function f(a) { var b = 1; if (c) { var d; } for (var e = 0; ; ) {} }";
 
-                assert!(!locals.declares("c"));
-                assert_eq!(locals.declarations().count(), 3);
-            },
-        );
+        with_locals(src, |locals| {
+            for name in ["a", "b", "d", "e"] {
+                assert!(locals.declares_before(name, src.len()), "{name}");
+            }
+
+            assert!(!locals.declares_before("c", src.len()));
+            assert_eq!(locals.declarations().count(), 3);
+        });
+    }
+
+    #[test]
+    fn a_var_only_declares_from_where_it_is() {
+        let src = "function f(a) { b = 1; var b = 2; }";
+        let before = src.find("b = 1").expect("assignment");
+
+        with_locals(src, |locals| {
+            assert!(locals.declares_before("a", 0));
+            assert!(!locals.declares_before("b", before));
+            assert!(locals.declares_before("b", src.len()));
+        });
     }
 
     #[test]

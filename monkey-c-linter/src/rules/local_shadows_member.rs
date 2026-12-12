@@ -145,9 +145,19 @@ mod tests {
             "var mView; function f() { mView++; } function g() { var mView = 2; }",
             "var mView; function f(mView) { me.mView = mView; } function g() { var mView = 2; }",
             "var mView; function f() { if (a) { mView = 1; } } function g() { var mView = 2; }",
+            // Before its `var`, the name is still the member.
+            "var mView; function f() { if (a) { mView = 1; } var mView = 2; }",
         ] {
             assert!(findings(class_body).is_empty(), "{class_body}");
         }
+    }
+
+    #[test]
+    fn flags_a_local_assigned_after_its_var() {
+        assert_eq!(
+            findings("var mView; function f() { var mView = 1; mView = 2; }").len(),
+            1
+        );
     }
 
     #[test]
