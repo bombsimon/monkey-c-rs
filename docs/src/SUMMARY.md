@@ -15,6 +15,7 @@
     - [compound-assignment](linter/rules/compound-assignment/README.md)
     - [duplicate-case](linter/rules/duplicate-case/README.md)
     - [duplicate-dict-key](linter/rules/duplicate-dict-key/README.md)
+    - [empty-block](linter/rules/empty-block/README.md)
     - [empty-catch](linter/rules/empty-catch/README.md)
     - [if-same-then-else](linter/rules/if-same-then-else/README.md)
     - [ifs-same-cond](linter/rules/ifs-same-cond/README.md)
