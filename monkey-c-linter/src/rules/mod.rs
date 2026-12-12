@@ -16,6 +16,7 @@ pub mod redundant_else;
 pub mod self_assignment;
 pub mod string_equality;
 pub mod super_initializer_call;
+pub mod switch_fallthrough;
 pub mod unreachable_code;
 pub mod unused_ignore;
 pub mod unused_private_function;
@@ -147,6 +148,12 @@ pub const ALL: &[Rule] = &[
     Rule {
         name: super_initializer_call::RULE,
         summary: "An `initialize` that doesn't call the parent's",
+        fix: FixAvailability::None,
+        enabled_by_default: true,
+    },
+    Rule {
+        name: switch_fallthrough::RULE,
+        summary: "A `case` that runs into the next one without `break`",
         fix: FixAvailability::None,
         enabled_by_default: true,
     },
