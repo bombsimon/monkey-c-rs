@@ -12,7 +12,10 @@ time, so you don't see it while editing.
 
 A `var` inside a function that's never read. Assigning to it, with `=`, a
 compound assignment like `+=` or a `count++;` statement, doesn't count as a
-read. A `++` inside an expression, like `g(count++)`, does.
+read. Neither does arithmetic on itself, like `count = count + 1`, which is the
+same as `count += 1`: the old value never goes anywhere else. A `++` inside an
+expression, like `g(count++)`, and passing it on, like `count = next(count)`,
+do count.
 
 Names are matched across the whole function, so a local is only reported when
 no other local of the same name is read either.

@@ -8,7 +8,7 @@
 //! ```
 //!
 //! Assigning to a local, with `=`, a compound assignment or a `++` / `--` statement, doesn't count
-//! as reading it. Names are matched across the whole function, so a local is only reported when no
+//! as reading it, and neither does arithmetic on itself like `x = x + 1`, the same as `x += 1`. Names are matched across the whole function, so a local is only reported when no
 //! other local of the same name is read either. Names starting with `_` are left alone, like in
 //! Rust and ruff, to mark a value that's unused on purpose.
 //!
@@ -92,6 +92,7 @@ mod tests {
     var count = 0;
     count = 1;
     count += 2;
+    count = count * 2 + 1;
     count++;
     --count;
 }
@@ -114,7 +115,7 @@ mod tests {
         for src in [
             "function f() { var a = 1; return a; }",
             "function f() { var a = 1; g(a); }",
-            "function f() { var a = 1; a = a + 1; return null; }",
+            "function f() { var a = 1; a = g(a); return null; }",
             "function f() { var a = 1; g(a++); }",
             "function f() { var a = [1]; a[0] = 2; }",
             "function f() { var a = new Foo(); a.x = 2; }",
