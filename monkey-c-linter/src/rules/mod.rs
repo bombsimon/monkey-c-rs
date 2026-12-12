@@ -4,6 +4,7 @@ pub mod collapsible_if;
 pub mod compound_assignment;
 pub mod duplicate_case;
 pub mod duplicate_dict_key;
+pub mod format_arguments;
 pub mod if_same_then_else;
 pub mod ifs_same_cond;
 pub mod invalid_directive;
@@ -75,6 +76,12 @@ pub const ALL: &[Rule] = &[
     Rule {
         name: duplicate_dict_key::RULE,
         summary: "A key repeated in the same dictionary literal",
+        fix: FixAvailability::None,
+        enabled_by_default: true,
+    },
+    Rule {
+        name: format_arguments::RULE,
+        summary: "A `format` call whose placeholders don't match its arguments",
         fix: FixAvailability::None,
         enabled_by_default: true,
     },
