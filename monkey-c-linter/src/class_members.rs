@@ -2,10 +2,9 @@
 //! of its own members. Only the class itself is visible, so inherited members are never known.
 use std::collections::HashSet;
 
-use monkey_c_parser::ast::{
-    Ast, Binding, ClassDecl, Expr, FunctionDecl, LiteralValue, UnaryOperator,
-};
+use monkey_c_parser::ast::{Ast, Binding, ClassDecl, Expr, FunctionDecl, LiteralValue};
 
+use crate::function_locals::FunctionLocals;
 use crate::structural::strip_parens;
 use crate::traverse::{self, Node};
 
@@ -76,29 +75,6 @@ impl<'a> ClassMembers<'a> {
     }
 }
 
-/// The parameters and `var`s declared anywhere in `function`.
-fn local_names(function: &FunctionDecl) -> HashSet<&str> {
-    let mut names: HashSet<&str> = function
-        .parameters
-        .iter()
-        .map(|parameter| parameter.name.node.as_str())
-        .collect();
-
-    if let Some(body) = &function.body {
-        traverse::stmts(&body.stmts, &mut |node| {
-            if let Node::Var(decl) = node {
-                names.extend(
-                    decl.bindings
-                        .iter()
-                        .map(|binding| binding.name.node.as_str()),
-                );
-            }
-        });
-    }
-
-    names
-}
-
 /// A bare name assigned in a function with a local of that name is taken as the local, even when
 /// the local is declared in another block, so the member never looks assigned when it isn't.
 fn collect_assigned<'a>(function: &'a FunctionDecl, assigned: &mut HashSet<&'a str>) {
@@ -106,7 +82,7 @@ fn collect_assigned<'a>(function: &'a FunctionDecl, assigned: &mut HashSet<&'a s
         return;
     };
 
-    let locals = local_names(function);
+    let locals = FunctionLocals::collect(function);
 
     traverse::stmts(&body.stmts, &mut |node| {
         let Node::Expr(expr) = node else {
@@ -115,22 +91,12 @@ fn collect_assigned<'a>(function: &'a FunctionDecl, assigned: &mut HashSet<&'a s
 
         let target = match expr {
             Expr::Assign(assign) => &assign.target,
-            Expr::Unary(unary)
-                if matches!(
-                    unary.operator,
-                    UnaryOperator::PreInc
-                        | UnaryOperator::PreDec
-                        | UnaryOperator::PostInc
-                        | UnaryOperator::PostDec
-                ) =>
-            {
-                &unary.operand
-            }
+            Expr::Unary(unary) if unary.operator.is_increment_or_decrement() => &unary.operand,
             _ => return,
         };
 
         match strip_parens(target) {
-            Expr::Ident(ident) if !locals.contains(ident.name.as_str()) => {
+            Expr::Ident(ident) if !locals.declares(&ident.name) => {
                 assigned.insert(ident.name.as_str());
             }
             Expr::Member(member)

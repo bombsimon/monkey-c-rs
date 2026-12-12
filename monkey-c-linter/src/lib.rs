@@ -17,6 +17,7 @@
 //! Findings silenced by a `rafiki: ignore` comment are dropped by [`lint`], so a rule never has to
 //! look at comments for that.
 mod class_members;
+mod function_locals;
 mod lines;
 pub mod rules;
 mod structural;
@@ -112,6 +113,7 @@ pub fn lint_selected(
         source,
         class: None,
         function: None,
+        locals: None,
     };
     let mut diags = Vec::new();
     visit::walk(&output.ast, &ctx, &mut diags);

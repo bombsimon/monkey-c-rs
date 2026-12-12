@@ -1,8 +1,7 @@
 //! Comparing code by what it says rather than where it is, for rules that look for repeated code
 //! like a duplicated condition, `case` label or branch.
 use monkey_c_parser::ast::{
-    Binding, CallArg, CaseLabel, ElseBranch, Expr, ForInit, IfStmt, Stmt, Type, TypeKind,
-    UnaryOperator, VarDecl,
+    Binding, CallArg, CaseLabel, ElseBranch, Expr, ForInit, IfStmt, Stmt, Type, TypeKind, VarDecl,
 };
 
 /// Structural equality of two expressions, ignoring source spans (and other position-only fields).
@@ -275,15 +274,7 @@ pub fn is_pure(expr: &Expr) -> bool {
         Expr::Index(i) => is_pure(&i.object) && is_pure(&i.index),
         Expr::Paren(p) => is_pure(&p.inner),
         Expr::Binary(b) => is_pure(&b.left) && is_pure(&b.right),
-        Expr::Unary(u) => {
-            !matches!(
-                u.operator,
-                UnaryOperator::PreInc
-                    | UnaryOperator::PreDec
-                    | UnaryOperator::PostInc
-                    | UnaryOperator::PostDec,
-            ) && is_pure(&u.operand)
-        }
+        Expr::Unary(u) => !u.operator.is_increment_or_decrement() && is_pure(&u.operand),
         Expr::Ternary(t) => is_pure(&t.condition) && is_pure(&t.then_expr) && is_pure(&t.else_expr),
         Expr::TypeCast(t) => is_pure(&t.expr),
         Expr::Call(_)

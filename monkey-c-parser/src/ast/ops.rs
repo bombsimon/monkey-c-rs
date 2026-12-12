@@ -140,6 +140,17 @@ impl UnaryOperator {
             UnaryOperator::ResourceRef => "@",
         }
     }
+
+    /// Whether the operator changes its operand, like `++x` or `x--`.
+    pub fn is_increment_or_decrement(&self) -> bool {
+        matches!(
+            self,
+            UnaryOperator::PreInc
+                | UnaryOperator::PreDec
+                | UnaryOperator::PostInc
+                | UnaryOperator::PostDec
+        )
+    }
 }
 
 impl AssignOperator {
