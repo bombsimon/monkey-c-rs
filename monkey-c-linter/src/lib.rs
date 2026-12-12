@@ -19,6 +19,7 @@
 mod blocks;
 mod class_members;
 mod comments;
+mod flow;
 mod function_locals;
 pub mod rules;
 mod structural;

@@ -29,6 +29,7 @@
     - [self-assignment](linter/rules/self-assignment/README.md)
     - [string-equality](linter/rules/string-equality/README.md)
     - [super-initializer-call](linter/rules/super-initializer-call/README.md)
+    - [switch-fallthrough](linter/rules/switch-fallthrough/README.md)
     - [too-many-arguments](linter/rules/too-many-arguments/README.md)
     - [unreachable-code](linter/rules/unreachable-code/README.md)
     - [unused-ignore](linter/rules/unused-ignore/README.md)
