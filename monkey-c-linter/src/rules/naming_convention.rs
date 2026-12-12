@@ -81,15 +81,14 @@ pub fn check_enum(e: &EnumDecl, _ctx: &LintContext) -> Vec<Diagnostic> {
     for v in &e.variants {
         if !is_screaming_snake(&v.name) {
             let suggested = v.name.to_case(Case::UpperSnake);
-            diags.push(Diagnostic {
-                rule: RULE,
-                message: format!(
+            diags.push(Diagnostic::new(
+                RULE,
+                format!(
                     "enum variant `{}` should be SCREAMING_SNAKE_CASE, e.g. `{suggested}`",
                     v.name
                 ),
-                span: v.span,
-                fix: None,
-            });
+                v.span,
+            ));
             all_screaming = false;
         }
     }
@@ -102,24 +101,22 @@ pub fn check_enum(e: &EnumDecl, _ctx: &LintContext) -> Vec<Diagnostic> {
     }
 
     let Some(prefix_end) = e.variants[0].name.find('_') else {
-        diags.push(Diagnostic {
-            rule: RULE,
-            message: "enum variants should share a common `<PREFIX>_` prefix".into(),
-            span: e.span,
-            fix: None,
-        });
+        diags.push(Diagnostic::new(
+            RULE,
+            "enum variants should share a common `<PREFIX>_` prefix",
+            e.span,
+        ));
 
         return diags;
     };
 
     let prefix = &e.variants[0].name[..=prefix_end];
     if !e.variants.iter().all(|v| v.name.starts_with(prefix)) {
-        diags.push(Diagnostic {
-            rule: RULE,
-            message: format!("enum variants should all share the same `{prefix}` prefix"),
-            span: e.span,
-            fix: None,
-        });
+        diags.push(Diagnostic::new(
+            RULE,
+            format!("enum variants should all share the same `{prefix}` prefix"),
+            e.span,
+        ));
     }
 
     diags
@@ -132,12 +129,11 @@ fn pascal(name: &str, span: Span, label: &str) -> Option<Diagnostic> {
 
     let suggested = name.to_case(Case::Pascal);
 
-    Some(Diagnostic {
-        rule: RULE,
-        message: format!("{label} `{name}` should be PascalCase, e.g. `{suggested}`"),
+    Some(Diagnostic::new(
+        RULE,
+        format!("{label} `{name}` should be PascalCase, e.g. `{suggested}`"),
         span,
-        fix: None,
-    })
+    ))
 }
 
 fn camel(name: &str, span: Span, label: &str) -> Option<Diagnostic> {
@@ -147,12 +143,11 @@ fn camel(name: &str, span: Span, label: &str) -> Option<Diagnostic> {
 
     let suggested = name.trim_start_matches('_').to_case(Case::Camel);
 
-    Some(Diagnostic {
-        rule: RULE,
-        message: format!("{label} `{name}` should be camelCase, e.g. `{suggested}`"),
+    Some(Diagnostic::new(
+        RULE,
+        format!("{label} `{name}` should be camelCase, e.g. `{suggested}`"),
         span,
-        fix: None,
-    })
+    ))
 }
 
 fn underscore_camel(name: &str, span: Span, label: &str) -> Option<Diagnostic> {
@@ -162,12 +157,11 @@ fn underscore_camel(name: &str, span: Span, label: &str) -> Option<Diagnostic> {
 
     let suggested = format!("_{}", name.trim_start_matches('_').to_case(Case::Camel));
 
-    Some(Diagnostic {
-        rule: RULE,
-        message: format!("{label} `{name}` should be `_camelCase`, e.g. `{suggested}`"),
+    Some(Diagnostic::new(
+        RULE,
+        format!("{label} `{name}` should be `_camelCase`, e.g. `{suggested}`"),
         span,
-        fix: None,
-    })
+    ))
 }
 
 fn is_pascal(name: &str) -> bool {

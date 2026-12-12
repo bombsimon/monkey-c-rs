@@ -30,17 +30,18 @@ pub fn check_document(nodes: &[Ast], _ctx: &LintContext) -> Vec<Diagnostic> {
     classes
         .iter()
         .skip(1)
-        .map(|c| Diagnostic {
-            rule: RULE,
-            message: format!(
-                "more than one class declared in this file; move `{}` to its own file",
-                c.name.node
-            ),
-            span: Span {
-                start: c.span.start,
-                end: c.brace_start,
-            },
-            fix: None,
+        .map(|c| {
+            Diagnostic::new(
+                RULE,
+                format!(
+                    "more than one class declared in this file; move `{}` to its own file",
+                    c.name.node
+                ),
+                Span {
+                    start: c.span.start,
+                    end: c.brace_start,
+                },
+            )
         })
         .collect()
 }

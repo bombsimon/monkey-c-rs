@@ -38,15 +38,14 @@ pub fn check_class(class: &ClassDecl, ctx: &LintContext) -> Option<Diagnostic> {
         return None;
     }
 
-    Some(Diagnostic {
-        rule: RULE,
-        message: format!(
+    Some(Diagnostic::new(
+        RULE,
+        format!(
             "`{}.initialize` should call `{}.initialize(...)` to chain to the superclass",
             class.name.node, parent_last
         ),
-        span: init.span,
-        fix: None,
-    })
+        init.span,
+    ))
 }
 
 /// Whether a call to `parent.initialize` appears anywhere in `body`, in any statement or expression.

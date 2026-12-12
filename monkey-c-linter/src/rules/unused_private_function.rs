@@ -48,12 +48,7 @@ fn diagnostic(class: &ClassDecl, function: &FunctionDecl) -> Diagnostic {
         None => format!("private function `{name}` is never used in `{class_name}`"),
     };
 
-    Diagnostic {
-        rule: RULE,
-        message,
-        span: function.name.span,
-        fix: None,
-    }
+    Diagnostic::new(RULE, message, function.name.span)
 }
 
 #[cfg(test)]

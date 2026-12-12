@@ -21,12 +21,12 @@ pub fn check_try(try_stmt: &TryStmt, ctx: &LintContext) -> Vec<Diagnostic> {
         .catches
         .iter()
         .filter(|catch| blocks::is_empty(&catch.body, ctx.source))
-        .map(|catch| Diagnostic {
-            rule: RULE,
-            message: "this `catch` ignores the error, handle it or explain why in a comment"
-                .to_string(),
-            span: catch.span,
-            fix: None,
+        .map(|catch| {
+            Diagnostic::new(
+                RULE,
+                "this `catch` ignores the error, handle it or explain why in a comment",
+                catch.span,
+            )
         })
         .collect()
 }

@@ -39,15 +39,14 @@ pub fn check_function(function: &FunctionDecl, ctx: &LintContext) -> Option<Diag
         return None;
     }
 
-    Some(Diagnostic {
-        rule: RULE,
-        message: format!(
+    Some(Diagnostic::new(
+        RULE,
+        format!(
             "`{}` has a cyclomatic complexity of {complexity}, more than {max_complexity}",
             function.name.node
         ),
-        span: function.name.span,
-        fix: None,
-    })
+        function.name.span,
+    ))
 }
 
 /// The `if`s, loops, `case`s and `catch`es in `stmts`, nested ones included.

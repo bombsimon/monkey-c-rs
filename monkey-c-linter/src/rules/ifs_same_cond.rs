@@ -34,14 +34,7 @@ pub fn check_if_chain(head: &IfStmt, _ctx: &LintContext) -> Vec<Diagnostic> {
         // match doesn't imply the same value.
         if is_pure(condition) {
             if seen.iter().any(|earlier| expr_eq(earlier, condition)) {
-                diags.push(Diagnostic {
-                    rule: RULE,
-                    message:
-                        "this `if` has the same condition as an earlier arm in the chain - likely a copy-paste error"
-                            .to_string(),
-                    span: *condition.span(),
-                    fix: None,
-                });
+                diags.push(Diagnostic::new(RULE, "this `if` has the same condition as an earlier arm in the chain - likely a copy-paste error", *condition.span()));
             } else {
                 seen.push(condition);
             }

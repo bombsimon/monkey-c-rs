@@ -44,11 +44,12 @@ pub fn check_if_chain(head: &IfStmt, _ctx: &LintContext) -> Vec<Diagnostic> {
         .windows(2)
         // Empty branches are usually placeholders, and two of them trivially match.
         .filter(|pair| !pair[1].stmts.is_empty() && stmts_eq(&pair[0].stmts, &pair[1].stmts))
-        .map(|pair| Diagnostic {
-            rule: RULE,
-            message: "this branch has the same body as the one before it".to_string(),
-            span: pair[1].span,
-            fix: None,
+        .map(|pair| {
+            Diagnostic::new(
+                RULE,
+                "this branch has the same body as the one before it",
+                pair[1].span,
+            )
         })
         .collect()
 }
@@ -62,13 +63,11 @@ pub fn check_expr(expr: &Expr, _ctx: &LintContext) -> Option<Diagnostic> {
         return None;
     }
 
-    Some(Diagnostic {
-        rule: RULE,
-        message: "both branches of this ternary are the same, so the condition has no effect"
-            .to_string(),
-        span: *expr.span(),
-        fix: None,
-    })
+    Some(Diagnostic::new(
+        RULE,
+        "both branches of this ternary are the same, so the condition has no effect",
+        *expr.span(),
+    ))
 }
 
 #[cfg(test)]

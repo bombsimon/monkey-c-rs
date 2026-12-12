@@ -2,7 +2,7 @@
 //! calling its `check_*` function from the matching `dispatch_*` here.
 use monkey_c_parser::ast::{
     Ast, Binding, CaseLabel, ClassDecl, ElseBranch, EnumDecl, Expr, ForInit, FunctionDecl, IfStmt,
-    ModuleDecl, Stmt, SwitchStmt, TryStmt, VarDecl,
+    ModuleDecl, Span, Stmt, SwitchStmt, TryStmt, VarDecl,
 };
 
 use crate::class_members::ClassMembers;
@@ -20,6 +20,16 @@ pub struct LintContext<'a> {
 }
 
 impl<'a> LintContext<'a> {
+    /// The source text of `span`.
+    pub fn text(&self, span: Span) -> &'a str {
+        &self.source[span.start..span.end]
+    }
+
+    /// The source text of `expr`, without the whitespace around it.
+    pub fn expr_text(&self, expr: &Expr) -> &'a str {
+        self.text(*expr.span()).trim()
+    }
+
     /// The context for the inside of a class with `members`.
     fn in_class(&self, members: &'a ClassMembers<'a>) -> Self {
         Self {

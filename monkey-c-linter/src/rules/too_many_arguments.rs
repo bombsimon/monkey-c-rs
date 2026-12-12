@@ -34,15 +34,14 @@ pub fn check_function(function: &FunctionDecl, ctx: &LintContext) -> Option<Diag
         return None;
     }
 
-    Some(Diagnostic {
-        rule: RULE,
-        message: format!(
+    Some(Diagnostic::new(
+        RULE,
+        format!(
             "`{}` has {count} parameters, more than {max_parameters}",
             function.name.node
         ),
-        span: function.name.span,
-        fix: None,
-    })
+        function.name.span,
+    ))
 }
 
 #[cfg(test)]

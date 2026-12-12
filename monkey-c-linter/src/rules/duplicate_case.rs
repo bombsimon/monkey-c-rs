@@ -46,15 +46,14 @@ pub fn check_switch(switch: &SwitchStmt, ctx: &LintContext) -> Vec<Diagnostic> {
 }
 
 fn diagnostic(case: &SwitchCase, ctx: &LintContext) -> Diagnostic {
-    let label = quotable(&ctx.source[case.label_span.start..case.label_span.end])
+    let label = quotable(ctx.text(case.label_span))
         .map_or_else(|| "this label".to_string(), |label| format!("`{label}`"));
 
-    Diagnostic {
-        rule: RULE,
-        message: format!("{label} repeats an earlier label in this `switch` and never matches"),
-        span: case.label_span,
-        fix: None,
-    }
+    Diagnostic::new(
+        RULE,
+        format!("{label} repeats an earlier label in this `switch` and never matches"),
+        case.label_span,
+    )
 }
 
 fn is_comparable(label: &CaseLabel) -> bool {

@@ -51,17 +51,14 @@ fn check_dict(dict: &DictExpr, ctx: &LintContext) -> Vec<Diagnostic> {
 
 fn diagnostic(key: &Expr, ctx: &LintContext) -> Diagnostic {
     let span = *key.span();
-    let key = quotable(&ctx.source[span.start..span.end])
-        .map_or_else(|| "this key".to_string(), |key| format!("`{key}`"));
+    let key =
+        quotable(ctx.text(span)).map_or_else(|| "this key".to_string(), |key| format!("`{key}`"));
 
-    Diagnostic {
-        rule: RULE,
-        message: format!(
-            "{key} repeats an earlier key in this dictionary and overwrites its value"
-        ),
+    Diagnostic::new(
+        RULE,
+        format!("{key} repeats an earlier key in this dictionary and overwrites its value"),
         span,
-        fix: None,
-    }
+    )
 }
 
 #[cfg(test)]

@@ -41,10 +41,10 @@ pub fn check_expr(expr: &Expr, parent: Option<&Expr>, ctx: &LintContext) -> Opti
         _ => return None,
     };
 
-    let left = source_text(&binary.left, ctx);
-    let right = source_text(&binary.right, ctx);
+    let left = ctx.expr_text(&binary.left);
+    let right = ctx.expr_text(&binary.right);
     let suggestion = format!("{left} {} {right}", flipped.as_str());
-    let full = &ctx.source[unary.span.start..unary.span.end];
+    let full = ctx.text(unary.span);
     let message = match (quotable(full), quotable(&suggestion)) {
         (Some(full), Some(suggestion)) => format!("`{full}` can be written as `{suggestion}`"),
         _ => format!(
@@ -54,12 +54,10 @@ pub fn check_expr(expr: &Expr, parent: Option<&Expr>, ctx: &LintContext) -> Opti
         ),
     };
 
-    Some(Diagnostic {
-        rule: RULE,
-        message,
-        span: unary.span,
-        fix: fix(unary.span, paren.span, binary, flipped, parent, ctx),
-    })
+    Some(
+        Diagnostic::new(RULE, message, unary.span)
+            .with_fix(fix(unary.span, paren.span, binary, flipped, parent, ctx)),
+    )
 }
 
 /// Edits only the `!`, the parentheses and the operator, so comments inside the comparison
@@ -125,12 +123,6 @@ fn needs_parens(parent: Option<&Expr>) -> bool {
         Some(Expr::Unary(_) | Expr::TypeCast(_)) => true,
         _ => false,
     }
-}
-
-fn source_text<'a>(expr: &Expr, ctx: &LintContext<'a>) -> &'a str {
-    let span = expr.span();
-
-    ctx.source[span.start..span.end].trim()
 }
 
 #[cfg(test)]

@@ -53,15 +53,10 @@ pub fn check_if_chain(head: &IfStmt, ctx: &LintContext) -> Option<Diagnostic> {
         unwrap_else_block(current, block, ctx)
     };
 
-    Some(Diagnostic {
-        rule: RULE,
-        message: format!(
+    Some(Diagnostic::new(RULE, format!(
             "every branch before this `else` ends with {}, so its body can follow the `if` instead",
             join_keywords(&exits)
-        ),
-        span,
-        fix,
-    })
+        ), span).with_fix(fix))
 }
 
 /// The keyword that `block` always leaves through, when its last statement is one.

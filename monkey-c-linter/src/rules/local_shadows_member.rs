@@ -38,14 +38,11 @@ pub fn check_var_decl(decl: &VarDecl, ctx: &LintContext) -> Vec<Diagnostic> {
 fn diagnostic(binding: &Binding) -> Diagnostic {
     let name = &binding.name.node;
 
-    Diagnostic {
-        rule: RULE,
-        message: format!(
-            "`var {name}` declares a local that hides the member `{name}`, which is never set"
-        ),
-        span: binding.name.span,
-        fix: None,
-    }
+    Diagnostic::new(
+        RULE,
+        format!("`var {name}` declares a local that hides the member `{name}`, which is never set"),
+        binding.name.span,
+    )
 }
 
 #[cfg(test)]

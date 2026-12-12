@@ -41,11 +41,11 @@ pub fn check_expr(expr: &Expr, ctx: &LintContext) -> Option<Diagnostic> {
         return None;
     };
 
-    let literal_text = source_text(literal, ctx);
-    let operand_text = source_text(operand, ctx);
+    let literal_text = ctx.expr_text(literal);
+    let operand_text = ctx.expr_text(operand);
     let negation = if negate { "!" } else { "" };
     let replacement = format!("{negation}{literal_text}.equals({operand_text})");
-    let full = &ctx.source[binary.span.start..binary.span.end];
+    let full = ctx.text(binary.span);
     let message = match (quotable(full), quotable(&replacement)) {
         (Some(full), Some(replacement)) => {
             format!("`{full}` compares a String by reference and is {outcome}, use `{replacement}`")
@@ -56,18 +56,10 @@ pub fn check_expr(expr: &Expr, ctx: &LintContext) -> Option<Diagnostic> {
         ),
     };
 
-    Some(Diagnostic {
-        rule: RULE,
-        message,
-        span: binary.span,
-        fix: Some(Fix::single(binary.span, replacement).into_unsafe()),
-    })
-}
-
-fn source_text<'a>(expr: &Expr, ctx: &LintContext<'a>) -> &'a str {
-    let span = expr.span();
-
-    ctx.source[span.start..span.end].trim()
+    Some(
+        Diagnostic::new(RULE, message, binary.span)
+            .with_fix(Fix::single(binary.span, replacement).into_unsafe()),
+    )
 }
 
 fn is_string_literal(expr: &Expr) -> bool {

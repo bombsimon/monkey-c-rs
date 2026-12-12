@@ -31,8 +31,7 @@ pub fn check_expr(expr: &Expr, ctx: &LintContext) -> Option<Diagnostic> {
         return None;
     }
 
-    let target_span = assign.target.span();
-    let target_text = ctx.source[target_span.start..target_span.end].trim();
+    let target_text = ctx.expr_text(&assign.target);
 
     let message = if let Some(name) = shadowed_member(&assign.target, ctx) {
         format!(
@@ -43,12 +42,7 @@ pub fn check_expr(expr: &Expr, ctx: &LintContext) -> Option<Diagnostic> {
         format!("`{target_text}` is assigned to itself, which does nothing")
     };
 
-    Some(Diagnostic {
-        rule: RULE,
-        message,
-        span: assign.span,
-        fix: None,
-    })
+    Some(Diagnostic::new(RULE, message, assign.span))
 }
 
 /// The name in `target` when it's a parameter of the function hiding a member of its class, the

@@ -23,15 +23,14 @@ pub fn check_if(if_stmt: &IfStmt, ctx: &LintContext) -> Vec<Diagnostic> {
     let mut diags = Vec::new();
 
     if blocks::is_empty(&if_stmt.then_branch, ctx.source) {
-        diags.push(Diagnostic {
-            rule: RULE,
-            message: "this `if` block is empty".to_string(),
-            span: Span {
+        diags.push(Diagnostic::new(
+            RULE,
+            "this `if` block is empty",
+            Span {
                 start: if_stmt.span.start,
                 end: if_stmt.then_branch.span.end,
             },
-            fix: None,
-        });
+        ));
     }
 
     if let Some(ElseBranch::Block(block)) = &if_stmt.else_branch
@@ -48,15 +47,17 @@ pub fn check_if(if_stmt: &IfStmt, ctx: &LintContext) -> Vec<Diagnostic> {
         let fix =
             (!between.contains("//") && !between.contains("/*")).then(|| Fix::single(removed, ""));
 
-        diags.push(Diagnostic {
-            rule: RULE,
-            message: "this `else` block is empty and can be removed".to_string(),
-            span: Span {
-                start: else_start,
-                end: block.span.end,
-            },
-            fix,
-        });
+        diags.push(
+            Diagnostic::new(
+                RULE,
+                "this `else` block is empty and can be removed",
+                Span {
+                    start: else_start,
+                    end: block.span.end,
+                },
+            )
+            .with_fix(fix),
+        );
     }
 
     diags

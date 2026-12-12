@@ -79,7 +79,7 @@ pub fn check_expr(expr: &Expr, ctx: &LintContext) -> Option<Diagnostic> {
 
     let condition = &ternary.condition;
     let replacement = condition_text(condition, !then_value, ctx);
-    let full = &ctx.source[ternary.span.start..ternary.span.end];
+    let full = ctx.text(ternary.span);
     let message = match (quotable(full), quotable(&replacement)) {
         (Some(full), Some(replacement)) => format!("`{full}` can be written as `{replacement}`"),
         _ => "this ternary returns `true` or `false` from its condition and can be just the \
@@ -87,12 +87,9 @@ pub fn check_expr(expr: &Expr, ctx: &LintContext) -> Option<Diagnostic> {
             .to_string(),
     };
 
-    Some(Diagnostic {
-        rule: RULE,
-        message,
-        span: ternary.span,
-        fix: fix(ternary.span, condition.span(), replacement, ctx),
-    })
+    let fix = fix(ternary.span, condition.span(), replacement, ctx);
+
+    Some(Diagnostic::new(RULE, message, ternary.span).with_fix(fix))
 }
 
 /// `span` covers the `if` and whatever returns the other value, the `else` or the next `return`.
@@ -105,24 +102,21 @@ fn check_if(if_stmt: &IfStmt, span: Span, negate: bool, ctx: &LintContext) -> Op
     }
 
     let replacement = format!("return {};", condition_text(condition, negate, ctx));
-    let fix = fix(span, condition.span(), replacement.clone(), ctx);
+    let message = match quotable(&replacement) {
+        Some(replacement) => {
+            format!("this `if` returns a `Boolean` from its condition and can be `{replacement}`")
+        }
+        None => "this `if` returns a `Boolean` from its condition and can return it directly"
+            .to_string(),
+    };
+    let fix = fix(span, condition.span(), replacement, ctx);
+    let fix = if boolean {
+        fix
+    } else {
+        fix.map(Fix::into_unsafe)
+    };
 
-    Some(Diagnostic {
-        rule: RULE,
-        message: match quotable(&replacement) {
-            Some(replacement) => format!(
-                "this `if` returns a `Boolean` from its condition and can be `{replacement}`"
-            ),
-            None => "this `if` returns a `Boolean` from its condition and can return it directly"
-                .to_string(),
-        },
-        span,
-        fix: if boolean {
-            fix
-        } else {
-            fix.map(Fix::into_unsafe)
-        },
-    })
+    Some(Diagnostic::new(RULE, message, span).with_fix(fix))
 }
 
 /// Left out when a comment sits outside the condition, since the rewrite only keeps the condition.
@@ -144,8 +138,7 @@ fn has_comment(text: &str) -> bool {
 }
 
 fn condition_text(condition: &Expr, negate: bool, ctx: &LintContext) -> String {
-    let span = condition.span();
-    let text = ctx.source[span.start..span.end].trim();
+    let text = ctx.expr_text(condition);
 
     if !negate {
         text.to_string()

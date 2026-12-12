@@ -84,12 +84,7 @@ fn check_collapsible_if(s: &IfStmt, ctx: &LintContext) -> Option<Diagnostic> {
         replacement: String::new(),
     };
 
-    Some(Diagnostic {
-        rule: RULE_IF,
-        message: "this `if` and its single nested `if` can be collapsed by combining the conditions with `&&`".into(),
-        span: header,
-        fix: Some(Fix::new(vec![header_edit, outer_brace])),
-    })
+    Some(Diagnostic::new(RULE_IF, "this `if` and its single nested `if` can be collapsed by combining the conditions with `&&`", header).with_fix(Fix::new(vec![header_edit, outer_brace])))
 }
 
 /// `else { if (b) { … } }` → `else if (b) { … }`. The nested `if` keeps its own
@@ -127,12 +122,14 @@ fn check_collapsible_else_if(s: &IfStmt, ctx: &LintContext) -> Option<Diagnostic
         replacement: String::new(),
     };
 
-    Some(Diagnostic {
-        rule: RULE_ELSE_IF,
-        message: "this `else` block wraps a single `if` and can be written as `else if`".into(),
-        span: header,
-        fix: Some(Fix::new(vec![header_edit, close_edit])),
-    })
+    Some(
+        Diagnostic::new(
+            RULE_ELSE_IF,
+            "this `else` block wraps a single `if` and can be written as `else if`",
+            header,
+        )
+        .with_fix(Fix::new(vec![header_edit, close_edit])),
+    )
 }
 
 /// The single `if` statement making up `block`'s entire body, if that's all it

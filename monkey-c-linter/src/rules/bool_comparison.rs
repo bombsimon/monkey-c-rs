@@ -45,8 +45,7 @@ pub fn check_expr(expr: &Expr, ctx: &LintContext) -> Option<Diagnostic> {
     // negate it.
     let negate = equality != literal;
 
-    let operand_span = operand.span();
-    let operand_text = ctx.source[operand_span.start..operand_span.end].trim();
+    let operand_text = ctx.expr_text(operand);
 
     let replacement = if !negate {
         operand_text.to_string()
@@ -56,7 +55,7 @@ pub fn check_expr(expr: &Expr, ctx: &LintContext) -> Option<Diagnostic> {
         format!("!{operand_text}")
     };
 
-    let full = &ctx.source[binary.span.start..binary.span.end];
+    let full = ctx.text(binary.span);
     let message = match (quotable(full), quotable(&replacement)) {
         (Some(full), Some(replacement)) => {
             format!("comparison to boolean literal — `{full}` can be written as `{replacement}`")
@@ -65,12 +64,10 @@ pub fn check_expr(expr: &Expr, ctx: &LintContext) -> Option<Diagnostic> {
         _ => "comparison to boolean literal — use the value itself".to_string(),
     };
 
-    Some(Diagnostic {
-        rule: RULE,
-        message,
-        span: binary.span,
-        fix: Some(Fix::single(binary.span, replacement).into_unsafe()),
-    })
+    Some(
+        Diagnostic::new(RULE, message, binary.span)
+            .with_fix(Fix::single(binary.span, replacement).into_unsafe()),
+    )
 }
 
 fn bool_literal(expr: &Expr) -> Option<bool> {

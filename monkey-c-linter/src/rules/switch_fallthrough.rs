@@ -43,14 +43,12 @@ pub fn check_switch(switch: &SwitchStmt, ctx: &LintContext) -> Vec<Diagnostic> {
                 return None;
             }
 
-            Some(Diagnostic {
-                rule: RULE,
-                message: "this `case` runs on into the next one, end it with `break` or add a \
-                          `// fallthrough` comment if it's on purpose"
-                    .to_string(),
-                span: case.label_span,
-                fix: None,
-            })
+            Some(Diagnostic::new(
+                RULE,
+                "this `case` runs on into the next one, end it with `break` or add a \
+                          `// fallthrough` comment if it's on purpose",
+                case.label_span,
+            ))
         })
         .collect()
 }

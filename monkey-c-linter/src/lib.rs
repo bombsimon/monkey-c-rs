@@ -54,6 +54,26 @@ pub struct Diagnostic {
     pub fix: Option<Fix>,
 }
 
+impl Diagnostic {
+    /// A finding of `rule` without a fix.
+    pub fn new(rule: &'static str, message: impl Into<String>, span: Span) -> Self {
+        Self {
+            rule,
+            message: message.into(),
+            span,
+            fix: None,
+        }
+    }
+
+    /// The same finding with `fix`, which may be `None` when a fix only applies sometimes.
+    pub fn with_fix(self, fix: impl Into<Option<Fix>>) -> Self {
+        Self {
+            fix: fix.into(),
+            ..self
+        }
+    }
+}
+
 /// Replace `span` with `replacement`, which deletes it when empty.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Edit {
