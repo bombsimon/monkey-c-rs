@@ -96,7 +96,7 @@ fn collect_assigned<'a>(function: &'a FunctionDecl, assigned: &mut HashSet<&'a s
         };
 
         match strip_parens(target) {
-            Expr::Ident(ident) if !locals.declares(&ident.name) => {
+            Expr::Ident(ident) if !locals.declares_before(&ident.name, ident.span.start) => {
                 assigned.insert(ident.name.as_str());
             }
             Expr::Member(member)
