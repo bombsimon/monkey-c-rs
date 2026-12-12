@@ -13,9 +13,10 @@
 //!
 //! A class that extends a base but does *not* override `initialize` is
 //! left alone — Monkey C's implicit no-op constructor still chains.
-use monkey_c_parser::ast::{Ast, BlockStmt, ElseBranch, Expr, IfStmt, Stmt};
+use monkey_c_parser::ast::{Ast, BlockStmt, Expr};
 
 use crate::Diagnostic;
+use crate::traverse::{self, Node};
 use crate::visit::LintContext;
 
 pub const RULE: &str = "super-initializer-call";
@@ -52,31 +53,17 @@ pub fn check_ast(ast: &Ast, _ctx: &LintContext) -> Option<Diagnostic> {
     })
 }
 
+/// Whether a call to `parent.initialize` appears anywhere in `body`, in any statement or expression.
 fn block_contains_super_init(body: &BlockStmt, parent: &str) -> bool {
-    body.stmts
-        .iter()
-        .any(|s| stmt_contains_super_init(s, parent))
-}
+    let mut found = false;
 
-fn stmt_contains_super_init(stmt: &Stmt, parent: &str) -> bool {
-    match stmt {
-        Stmt::Expr(s) => is_super_init_call(&s.expr, parent),
-        Stmt::Block(b) => block_contains_super_init(b, parent),
-        Stmt::If(s) => if_contains_super_init(s, parent),
-        _ => false,
-    }
-}
+    traverse::stmts(&body.stmts, &mut |node| {
+        if let Node::Expr(expr) = node {
+            found |= is_super_init_call(expr, parent);
+        }
+    });
 
-fn if_contains_super_init(s: &IfStmt, parent: &str) -> bool {
-    if block_contains_super_init(&s.then_branch, parent) {
-        return true;
-    }
-
-    match &s.else_branch {
-        Some(ElseBranch::Block(b)) => block_contains_super_init(b, parent),
-        Some(ElseBranch::If(inner)) => if_contains_super_init(inner, parent),
-        None => false,
-    }
+    found
 }
 
 fn is_super_init_call(expr: &Expr, parent: &str) -> bool {
@@ -114,6 +101,11 @@ mod tests {
             "class Foo extends WatchUi.View { function initialize() { View.initialize(); } }",
             "class Foo extends WatchUi.View { function initialize() { WatchUi.View.initialize(); } }",
             "class Foo extends Base { function initialize(x) { if (x) { Base.initialize(x); } } }",
+            "class Foo extends Base { function initialize() { try { Base.initialize(); } catch (e) { } } }",
+            "class Foo extends Base { function initialize() { for (;;) { Base.initialize(); } } }",
+            "class Foo extends Base { function initialize() { switch (a) { default: Base.initialize(); } } }",
+            "class Foo extends Base { function initialize() { var x = Base.initialize(); } }",
+            "class Foo extends Base { function initialize() { return Base.initialize(); } }",
         ] {
             assert!(lint_rules(src, &[RULE]).is_empty(), "{src}");
         }
