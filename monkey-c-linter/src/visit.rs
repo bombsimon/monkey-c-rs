@@ -43,6 +43,7 @@ fn dispatch_document(nodes: &[Ast], ctx: &LintContext, diags: &mut Vec<Diagnosti
 fn dispatch_ast(ast: &Ast, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
     diags.extend(rules::super_initializer_call::check_ast(ast, ctx));
     diags.extend(rules::naming_convention::check_ast(ast, ctx));
+    diags.extend(rules::complex_function::check_ast(ast, ctx));
     diags.extend(rules::too_many_arguments::check_ast(ast, ctx));
     diags.extend(rules::local_shadows_member::check_ast(ast, ctx));
     diags.extend(rules::unused_private_function::check_ast(ast, ctx));
@@ -180,6 +181,7 @@ fn walk_stmt(stmt: &Stmt, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
         }
         Stmt::Switch(s) => {
             diags.extend(rules::duplicate_case::check_switch(s, ctx));
+            diags.extend(rules::switch_fallthrough::check_switch(s, ctx));
             walk_expr(&s.discriminant.inner, ctx, diags);
             for case in &s.cases {
                 if let CaseLabel::Value(e) = &case.label {

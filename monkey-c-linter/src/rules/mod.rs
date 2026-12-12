@@ -1,6 +1,7 @@
 //! The lint rules, each called from [`crate::visit`] at the nodes it checks.
 pub mod bool_comparison;
 pub mod collapsible_if;
+pub mod complex_function;
 pub mod compound_assignment;
 pub mod duplicate_case;
 pub mod duplicate_dict_key;
@@ -18,6 +19,7 @@ pub mod redundant_else;
 pub mod self_assignment;
 pub mod string_equality;
 pub mod super_initializer_call;
+pub mod switch_fallthrough;
 pub mod too_many_arguments;
 pub mod unreachable_code;
 pub mod unused_ignore;
@@ -64,6 +66,12 @@ pub const ALL: &[Rule] = &[
         summary: "An `if` that only contains another `if`",
         fix: FixAvailability::Safe,
         enabled_by_default: true,
+    },
+    Rule {
+        name: complex_function::RULE,
+        summary: "A function with a cyclomatic complexity over 10",
+        fix: FixAvailability::None,
+        enabled_by_default: false,
     },
     Rule {
         name: compound_assignment::RULE,
@@ -164,6 +172,12 @@ pub const ALL: &[Rule] = &[
     Rule {
         name: super_initializer_call::RULE,
         summary: "An `initialize` that doesn't call the parent's",
+        fix: FixAvailability::None,
+        enabled_by_default: true,
+    },
+    Rule {
+        name: switch_fallthrough::RULE,
+        summary: "A `case` that runs into the next one without `break`",
         fix: FixAvailability::None,
         enabled_by_default: true,
     },
