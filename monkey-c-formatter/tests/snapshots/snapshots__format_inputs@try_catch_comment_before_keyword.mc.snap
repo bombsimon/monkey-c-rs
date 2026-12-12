@@ -1,0 +1,26 @@
+---
+source: monkey-c-formatter/tests/snapshots.rs
+input_file: monkey-c-formatter/tests/snapshot_inputs/try_catch_comment_before_keyword.mc
+---
+function f() {
+    try {
+        g();
+    }
+    // c
+    catch (e) {
+        h();
+    }
+    // d
+    catch (e instanceof E) {
+        h();
+    } // e
+    finally {
+        i();
+    }
+
+    try {
+        g();
+    } /* inline */ catch (e) {
+        h();
+    }
+}
