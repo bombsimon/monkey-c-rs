@@ -32,6 +32,8 @@ pub mod visit;
 use monkey_c_parser::ast::Span;
 use monkey_c_parser::parser::ParseOutput;
 
+use std::cmp::Reverse;
+
 use crate::rules::RuleOptions;
 use crate::suppression::Suppressions;
 use crate::visit::LintContext;
@@ -136,7 +138,10 @@ pub fn lint_selected(
     diags.extend(directive_findings);
     diags.retain(|d| selected(d.rule));
 
-    diags.sort_by_key(|d| d.span.start);
+    // At the same start the outer finding goes first, so its fix applies before the ones inside it,
+    // which are linted again in the next pass. The rule name breaks any tie left, so neither
+    // depends on the order rules are called in.
+    diags.sort_by_key(|d| (d.span.start, Reverse(d.span.end), d.rule));
     diags
 }
 

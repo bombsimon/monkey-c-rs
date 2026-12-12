@@ -173,6 +173,16 @@ function f(a, b, x) {
     }
 
     #[test]
+    fn applies_the_outer_of_two_fixes_starting_together_first() {
+        // Fixing the inner `a == true` first would leave `a ? true : false`, which `needless-bool`
+        // can't fix since `a` may not be a `Boolean`.
+        let outcome = fix_all("function f(a) { return a == true ? true : false; }");
+
+        assert_eq!(outcome.source, "function f(a) { return a; }");
+        assert_eq!(outcome.stopped, None);
+    }
+
+    #[test]
     fn leaves_fixes_that_dont_apply() {
         let source = "function f(a) { return a == true; }";
         let output = Parser::new(source).parse().expect("parse");
