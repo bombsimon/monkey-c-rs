@@ -107,7 +107,6 @@ mod tests {
             "var mView; function f() { mView = 1; } function g() { var mView = 2; }",
             "var mView; function f() { me.mView = 1; } function g() { var mView = 2; }",
             "var mView; function f() { self.mView = 1; } function g() { var mView = 2; }",
-            "var mView; function f() { (mView) = 1; } function g() { var mView = 2; }",
             "var mView; function f() { mView += 1; } function g() { var mView = 2; }",
             "var mView; function f() { mView++; } function g() { var mView = 2; }",
             "var mView; function f(mView) { me.mView = mView; } function g() { var mView = 2; }",
@@ -133,9 +132,6 @@ mod tests {
             "var mView; function f() { var view = 1; }",
             "var mView; function f(mView) {}",
             "function f() { var mView = 1; }",
-            // A local hiding another local isn't about members.
-            "function f() { var x = 1; if (foo) { var x = 2; } }",
-            "var mView; function f() { var x = 1; if (foo) { var x = 2; } }",
         ] {
             assert!(findings(class_body).is_empty(), "{class_body}");
         }

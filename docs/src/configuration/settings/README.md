@@ -21,12 +21,9 @@ sort-imports = true
 exclude = []
 
 [format.numbers]
-hex-prefix-case = "lower"
 hex-digit-case = "upper"
 exponent-case = "lower"
 exponent-padding = "trim"
-float-suffix-case = "lower"
-double-suffix-case = "lower"
 long-suffix-case = "upper"
 leading-zero = "add"
 trailing-zeros = "preserve"
@@ -198,13 +195,9 @@ settings above they're only read from `rafiki.toml`, and none of them changes a
 literal's type or value: whether it has a `.`, an exponent or a suffix stays as
 written, and so do the digits of a decimal integer.
 
-The casing settings take `"lower"`, `"upper"` or `"preserve"`.
-
-### `hex-prefix-case`
-
-The casing of the `0x` in front of a hex literal: `0XFF` to `0xFF`.
-
-- **Default:** `"lower"`
+The casing settings take `"lower"`, `"upper"` or `"preserve"`. The `x` of a hex
+literal and the `f` and `d` suffixes have no setting, since `monkeyc` only
+accepts them lowercase.
 
 ### `hex-digit-case`
 
@@ -227,21 +220,9 @@ Whether to drop the `+` and leading zeros of an exponent: `"trim"` writes
 
 - **Default:** `"trim"`
 
-### `float-suffix-case`
-
-The casing of the `f` that makes a literal a `Float`: `1.0F` to `1.0f`.
-
-- **Default:** `"lower"`
-
-### `double-suffix-case`
-
-The casing of the `d` that makes a literal a `Double`: `1.0D` to `1.0d`.
-
-- **Default:** `"lower"`
-
 ### `long-suffix-case`
 
-The casing of the `l` that makes a literal a `Long`, in decimal and hex alike:
+The casing of the `l` that makes a whole number a `Long`, in decimal and hex alike:
 `5l` to `5L` and `0xFFl` to `0xFFL`. Uppercase is the default since `10l` is
 easy to misread as `101`.
 

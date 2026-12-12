@@ -9,7 +9,7 @@ public module M {
             protected enum E { Z }
         }
 
-        private enum {}
+        private enum { Q }
     }
 }
 

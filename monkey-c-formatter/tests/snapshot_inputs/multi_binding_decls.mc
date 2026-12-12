@@ -1,14 +1,14 @@
 var a, b, c;
 
-const a, b, c = 1;
+const d, e, f = 1;
 
-var a, b, c = 1 as Number;
+var g, h, i = 1 as Number;
 
 var thisIsReallyLongSoEventuallyThisWouldWrap, thisOneIsAlsoVeryLongSoAtTheEndWeWouldWrap, andEvenTheThirdOneIsLong = 1 as Number;
 
-var a = 1, b = 2;
+var j = 1, k = 2;
 
-var a = 1 as Number, b = 2 as Number;
+var l = 1 as Number, m = 2 as Number;
 
 class Foo {
     var x, y;
@@ -20,10 +20,10 @@ class Foo {
             doX();
         }
     }
+
+    private var firstLongBindingName = "some value", secondLongBindingName = "another value", thirdLongBindingName = 3;
+
+    protected static var firstLongStaticName = "some value", secondLongStaticName = "another value", thirdLongStaticName = 3;
 }
 
 var firstLongBindingName = "some value", secondLongBindingName = "another value", thirdLongBindingName = 3;
-
-private var firstLongBindingName = "some value", secondLongBindingName = "another value", thirdLongBindingName = 3;
-
-protected static var firstLongBindingName = "some value", secondLongBindingName = "another value", thirdLongBindingName = 3;

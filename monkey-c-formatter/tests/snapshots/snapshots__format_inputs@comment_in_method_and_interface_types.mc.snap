@@ -8,10 +8,9 @@ typedef Shape as interface {
     function foo(a /* comment */, /* comment */ b as Number) as Void;
 };
 
-typedef Empty as {
-    /* comment */
-};
+typedef Options as {/* comment */ :a as Number};
 
-typedef EmptyOwnLine as {
+typedef OptionsOwnLine as {
     // comment
+    :a as Number,
 };

@@ -26,7 +26,7 @@ pub fn never_finishes(stmt: &Stmt) -> Option<&'static str> {
         }
         Stmt::Switch(s) => switch_never_finishes(s).then_some("a `switch` where every arm exits"),
         Stmt::Try(s) => try_never_finishes(s).then_some("a `try` that always exits"),
-        Stmt::Var(_) | Stmt::Expr(_) => None,
+        Stmt::Var(_) | Stmt::Assignment(_) | Stmt::Expr(_) => None,
     }
 }
 
@@ -101,6 +101,7 @@ fn breaks_out(stmts: &[Stmt]) -> bool {
         | Stmt::Return(_)
         | Stmt::Throw(_)
         | Stmt::Var(_)
+        | Stmt::Assignment(_)
         | Stmt::Expr(_) => false,
     })
 }

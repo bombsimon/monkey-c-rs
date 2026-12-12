@@ -151,14 +151,4 @@ mod tests {
     fn allows_a_private_initialize() {
         assert!(findings("private function initialize() {}").is_empty());
     }
-
-    #[test]
-    fn ignores_functions_outside_a_class() {
-        for src in [
-            "private function f() {}",
-            "module M { private function f() {} }",
-        ] {
-            assert!(lint_rules(src, &[RULE]).is_empty(), "{src}");
-        }
-    }
 }

@@ -293,10 +293,8 @@ fn collect_items<'a>(
     let mut test_annotated = false;
 
     for item in items {
-        // Consecutive groups such as `(:debug) (:test)` all decorate the next
-        // declaration, so keep accumulating until one shows up.
         if let Ast::Annotation(entries, _) = item {
-            test_annotated |= entries
+            test_annotated = entries
                 .iter()
                 .any(|entry| excluded_annotations.contains(entry.name.as_str()));
 
@@ -422,8 +420,8 @@ module Helpers {
     }
 }
 
-(:debug) (:test)
-class Stacked {
+(:debug, :test)
+class Grouped {
     function alsoSkipped() {
     }
 }

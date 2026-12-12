@@ -5,7 +5,6 @@ use std::collections::HashSet;
 use monkey_c_parser::ast::{Ast, Binding, ClassDecl, Expr, FunctionDecl, LiteralValue};
 
 use crate::function_locals::FunctionLocals;
-use crate::structural::strip_parens;
 use crate::traverse::{self, Node};
 
 pub struct ClassMembers<'a> {
@@ -92,23 +91,15 @@ fn collect_assigned<'a>(function: &'a FunctionDecl, assigned: &mut HashSet<&'a s
     let locals = FunctionLocals::collect(function);
 
     traverse::stmts(&body.stmts, &mut |node| {
-        let Node::Expr(expr) = node else {
+        let Node::Assignment(assignment) = node else {
             return;
         };
 
-        let target = match expr {
-            Expr::Assign(assign) => &assign.target,
-            Expr::Unary(unary) if unary.operator.is_increment_or_decrement() => &unary.operand,
-            _ => return,
-        };
-
-        match strip_parens(target) {
+        match assignment.target() {
             Expr::Ident(ident) if !locals.declares_before(&ident.name, ident.span.start) => {
                 assigned.insert(ident.name.as_str());
             }
-            Expr::Member(member)
-                if matches!(strip_parens(&member.object), Expr::Me(_) | Expr::Self_(_)) =>
-            {
+            Expr::Member(member) if matches!(*member.object, Expr::Me(_) | Expr::Self_(_)) => {
                 assigned.insert(member.property.as_str());
             }
             _ => {}

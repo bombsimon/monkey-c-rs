@@ -15,7 +15,7 @@ typedef Mixed as interface {
     function greet(other as String) as String;
 };
 
-typedef ModelUpdater as interface {
+typedef DocumentedModelUpdater as interface {
     //! Function that provides an updated status
     //! for the complication
     function updateModel() as Complicated.Model;

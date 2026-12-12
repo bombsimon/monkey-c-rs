@@ -9,7 +9,8 @@ pub struct FloatLit {
     pub has_dot: bool,
     /// Written without the zero before the `.`, as in `.5`.
     pub leading_dot: bool,
-    pub suffix: Option<char>,
+    /// Written with the `f` suffix, as in `1f`.
+    pub has_suffix: bool,
     /// The exponent as written, like `e3` or `E-2`.
     pub exponent: Option<String>,
 }
@@ -24,7 +25,6 @@ pub struct DoubleLit {
     pub has_dot: bool,
     pub leading_dot: bool,
     pub exponent: Option<String>,
-    pub suffix: char,
 }
 
 /// A compile-time constant value. Numbers, strings and chars keep their raw source text, escapes

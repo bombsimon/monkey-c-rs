@@ -87,6 +87,7 @@ fn statement_branch_count(stmt: &Stmt) -> usize {
         Stmt::Return(_)
         | Stmt::Throw(_)
         | Stmt::Var(_)
+        | Stmt::Assignment(_)
         | Stmt::Expr(_)
         | Stmt::Break(_)
         | Stmt::Continue(_) => 0,

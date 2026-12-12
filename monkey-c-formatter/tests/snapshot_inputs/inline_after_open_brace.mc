@@ -1,5 +1,5 @@
 function fn() {
-    if (foo = false) { // same line as `{`
+    if (foo == false) { // same line as `{`
         foo = true;
     }
 

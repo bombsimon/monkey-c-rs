@@ -113,12 +113,9 @@ pub struct FormatConfig {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 pub struct NumbersConfig {
-    pub hex_prefix_case: Option<Case>,
     pub hex_digit_case: Option<Case>,
     pub exponent_case: Option<Case>,
     pub exponent_padding: Option<ExponentPadding>,
-    pub float_suffix_case: Option<Case>,
-    pub double_suffix_case: Option<Case>,
     pub long_suffix_case: Option<Case>,
     pub leading_zero: Option<LeadingZero>,
     pub trailing_zeros: Option<TrailingZeros>,
@@ -127,14 +124,9 @@ pub struct NumbersConfig {
 impl NumbersConfig {
     fn overlay(&self, numbers: Numbers) -> Numbers {
         Numbers {
-            hex_prefix_case: self.hex_prefix_case.unwrap_or(numbers.hex_prefix_case),
             hex_digit_case: self.hex_digit_case.unwrap_or(numbers.hex_digit_case),
             exponent_case: self.exponent_case.unwrap_or(numbers.exponent_case),
             exponent_padding: self.exponent_padding.unwrap_or(numbers.exponent_padding),
-            float_suffix_case: self.float_suffix_case.unwrap_or(numbers.float_suffix_case),
-            double_suffix_case: self
-                .double_suffix_case
-                .unwrap_or(numbers.double_suffix_case),
             long_suffix_case: self.long_suffix_case.unwrap_or(numbers.long_suffix_case),
             leading_zero: self.leading_zero.unwrap_or(numbers.leading_zero),
             trailing_zeros: self.trailing_zeros.unwrap_or(numbers.trailing_zeros),

@@ -1,6 +1,8 @@
 //! Expressions, including binary chains that break before their operators.
 
-use monkey_c_parser::ast::{BinaryOperator, Expr, LiteralValue, ParenExpr, UnaryOperator};
+use monkey_c_parser::ast::{
+    Assignment, BinaryOperator, Expr, LiteralValue, ParenExpr, UnaryOperator,
+};
 
 use crate::Printer;
 use crate::doc::Doc;
@@ -193,16 +195,15 @@ impl Printer<'_> {
     }
 
     /// `expr` without the parentheses around it, in a place where any expression reads the same.
-    /// An assignment keeps them, since `x = y = 1` isn't one.
     pub(crate) fn without_parens<'a>(&self, expr: &'a Expr) -> &'a Expr {
-        self.strip_parens(expr, |inner| !matches!(inner, Expr::Assign(_)))
+        self.strip_parens(expr, |_| true)
     }
 
     /// A ternary's condition without parentheses, unless it's a ternary itself, which would read
     /// as a chain, or ends in a cast, whose type would take the `?` as nullable.
     fn condition_without_parens<'a>(&self, expr: &'a Expr) -> &'a Expr {
         self.strip_parens(expr, |inner| {
-            !matches!(inner, Expr::Assign(_) | Expr::Ternary(_)) && !ends_with_cast(inner)
+            !matches!(inner, Expr::Ternary(_)) && !ends_with_cast(inner)
         })
     }
 
@@ -216,7 +217,7 @@ impl Printer<'_> {
                 Branch::Else => ends_with_cast(inner),
             };
 
-            !keeps && !matches!(inner, Expr::Assign(_))
+            !keeps
         })
     }
 
@@ -307,17 +308,41 @@ impl Printer<'_> {
         self.expr_with_leading(expr)
     }
 
-    pub(crate) fn expr_list_to_doc(&self, exprs: &[Expr]) -> Doc {
+    /// The comma-separated assignments of a `for` loop's init or update clause.
+    pub(crate) fn assignment_list_to_doc(&self, assignments: &[Assignment]) -> Doc {
         let mut parts = Vec::new();
-        for (i, expr) in exprs.iter().enumerate() {
+        for (i, assignment) in assignments.iter().enumerate() {
             if i > 0 {
                 parts.push(Doc::text(", "));
             }
 
-            parts.push(self.expr_with_leading(expr));
+            parts.push(self.drain_leading_doc(assignment.span().start));
+            parts.push(self.assignment_to_doc(assignment));
         }
 
         Doc::concat(parts)
+    }
+
+    pub(crate) fn assignment_to_doc(&self, assignment: &Assignment) -> Doc {
+        match assignment {
+            Assignment::Assign(assign) => Doc::concat(vec![
+                self.expr_with_leading(&assign.target),
+                self.token_then_expr(
+                    assign.target.span().end,
+                    assign.operator.as_str(),
+                    assign.op_pos,
+                    self.without_parens(&assign.value),
+                ),
+            ]),
+            Assignment::Increment(increment) if increment.prefix => Doc::concat(vec![
+                Doc::text(increment.operator.as_str()),
+                self.expr_with_leading(&increment.target),
+            ]),
+            Assignment::Increment(increment) => Doc::concat(vec![
+                self.expr_with_leading(&increment.target),
+                Doc::text(increment.operator.as_str()),
+            ]),
+        }
     }
 
     pub(crate) fn expr_with_leading(&self, expr: &Expr) -> Doc {
@@ -378,10 +403,6 @@ impl Printer<'_> {
             // Comments after a following `;` or `,` aren't the chain's to take.
             Expr::Binary(e) => self.binary_chain_to_doc(expr, &e.operator, true, expr.span().end),
             Expr::Unary(e) => match e.operator {
-                UnaryOperator::PostInc | UnaryOperator::PostDec => Doc::concat(vec![
-                    self.expr_with_leading(&e.operand),
-                    Doc::text(e.operator.as_str()),
-                ]),
                 UnaryOperator::ResourceRef if self.resource_ref == ResourceRef::Bare => {
                     self.expr_with_leading(&e.operand)
                 }
@@ -422,15 +443,6 @@ impl Printer<'_> {
                     ]),
                 ])
             }
-            Expr::Assign(e) => Doc::concat(vec![
-                self.expr_with_leading(&e.target),
-                self.token_then_expr(
-                    e.target.span().end,
-                    e.operator.as_str(),
-                    e.op_pos,
-                    self.without_parens(&e.value),
-                ),
-            ]),
             Expr::Call(e) => {
                 if let Some(chain) = self.member_chain_to_doc(expr) {
                     return chain;
@@ -473,13 +485,9 @@ impl Printer<'_> {
                     ]),
                 ]);
 
-                let Some(args_open) = e.args_open else {
-                    return Doc::concat(vec![class, Doc::text("()")]);
-                };
-
                 Doc::concat(vec![
                     class,
-                    self.call_arguments_to_doc(&e.args, args_open, e.span.end),
+                    self.call_arguments_to_doc(&e.args, e.args_open, e.span.end),
                 ])
             }
             Expr::NewArray(e) => {
@@ -555,7 +563,7 @@ fn is_simple(expr: &Expr) -> bool {
         | Expr::Me(_)
         | Expr::Self_(_)
         | Expr::Bling(_) => true,
-        Expr::Binary(_) | Expr::Ternary(_) | Expr::Assign(_) | Expr::TypeCast(_) => false,
+        Expr::Binary(_) | Expr::Ternary(_) | Expr::TypeCast(_) => false,
     }
 }
 
@@ -618,7 +626,7 @@ fn operator_family(op: BinaryOperator) -> OperatorFamily {
 }
 
 fn is_prefix_unary(expr: &Expr) -> bool {
-    matches!(expr, Expr::Unary(e) if !matches!(e.operator, UnaryOperator::PostInc | UnaryOperator::PostDec))
+    matches!(expr, Expr::Unary(_))
 }
 
 /// Whether the rightmost part of `expr` is a cast, whose type would take a `|` or `or` after it
@@ -627,12 +635,8 @@ fn ends_with_cast(expr: &Expr) -> bool {
     match expr {
         Expr::TypeCast(_) => true,
         Expr::Binary(e) => ends_with_cast(&e.right),
-        Expr::Unary(e) => {
-            !matches!(e.operator, UnaryOperator::PostInc | UnaryOperator::PostDec)
-                && ends_with_cast(&e.operand)
-        }
+        Expr::Unary(e) => ends_with_cast(&e.operand),
         Expr::Ternary(e) => ends_with_cast(&e.else_expr),
-        Expr::Assign(e) => ends_with_cast(&e.value),
         _ => false,
     }
 }

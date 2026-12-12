@@ -100,7 +100,7 @@ impl Printer<'_> {
             ")",
             items,
             self.drain_dangling_comments_doc(parameters.close),
-            parameters.has_trailing_comma(),
+            false,
             Doc::Empty,
             false,
         )
@@ -116,10 +116,6 @@ impl Printer<'_> {
         args_open: usize,
         call_end: usize,
     ) -> Option<Doc> {
-        if args.has_trailing_comma() {
-            return None;
-        }
-
         let [argument] = &args[..] else {
             return None;
         };
@@ -176,7 +172,7 @@ impl Printer<'_> {
                 ")",
                 items,
                 before_close,
-                args.has_trailing_comma(),
+                false,
                 after_open,
                 after_open_force_newline,
             ),

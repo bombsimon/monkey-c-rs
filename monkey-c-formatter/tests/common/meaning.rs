@@ -4,9 +4,9 @@
 //! compare.
 
 use monkey_c_parser::ast::{
-    Ast, BinaryExpr, BinaryOperator, BlockStmt, CaseLabel, ElseBranch, Expr, ForInit, IfStmt,
-    InterfaceMember, LiteralValue, Parameter, Separated, Span, Spanned, Stmt, Type, TypeKind,
-    UnaryOperator, UnionAlternative, UnionSeparator, VarDecl,
+    Assignment, Ast, BinaryExpr, BinaryOperator, BlockStmt, CaseLabel, ElseBranch, Expr, ForInit,
+    IfStmt, InterfaceMember, LiteralValue, Parameter, Separated, Span, Spanned, Stmt, Type,
+    TypeKind, UnaryOperator, UnionAlternative, UnionSeparator, VarDecl,
 };
 
 use std::mem;
@@ -48,7 +48,7 @@ fn normalize_ast(ast: &mut Ast) {
         Ast::Annotation(entries, _) => {
             for entry in entries {
                 entry.preceding_comma_pos = None;
-                entry.args.iter_mut().for_each(normalize_expr);
+                entry.argument.iter_mut().for_each(normalize_expr);
             }
         }
         Ast::Class(decl) => normalize_decls(&mut decl.body),
@@ -125,7 +125,6 @@ fn normalize_var(decl: &mut VarDecl) {
 fn normalize_params(params: &mut Separated<Parameter>) {
     for param in params.items.iter_mut() {
         param.type_.iter_mut().for_each(normalize_type);
-        param.initializer.iter_mut().for_each(|e| normalize_expr(e));
     }
 }
 
@@ -149,12 +148,18 @@ fn normalize_stmt(stmt: &mut Stmt) {
             let header = &mut s.header.inner;
             match &mut header.init {
                 Some(ForInit::Var(decl)) => normalize_var(decl),
-                Some(ForInit::Expr(exprs)) => exprs.iter_mut().for_each(normalize_expr),
+                Some(ForInit::Assignments(assignments)) => {
+                    assignments.iter_mut().for_each(normalize_assignment)
+                }
                 None => {}
             }
 
             header.condition.iter_mut().for_each(normalize_expr);
-            header.update.iter_mut().flatten().for_each(normalize_expr);
+            header
+                .update
+                .iter_mut()
+                .flatten()
+                .for_each(normalize_assignment);
             normalize_block(&mut s.body);
         }
         Stmt::Return(s) => s.value.iter_mut().for_each(normalize_expr),
@@ -183,8 +188,19 @@ fn normalize_stmt(stmt: &mut Stmt) {
         }
         Stmt::Throw(s) => normalize_expr(&mut s.value),
         Stmt::Var(decl) => normalize_var(decl),
+        Stmt::Assignment(s) => normalize_assignment(&mut s.assignment),
         Stmt::Expr(s) => normalize_expr(&mut s.expr),
         Stmt::Break(_) | Stmt::Continue(_) => {}
+    }
+}
+
+fn normalize_assignment(assignment: &mut Assignment) {
+    match assignment {
+        Assignment::Assign(assign) => {
+            normalize_expr(&mut assign.target);
+            normalize_expr(&mut assign.value);
+        }
+        Assignment::Increment(increment) => normalize_expr(&mut increment.target),
     }
 }
 
@@ -236,10 +252,6 @@ fn normalize_expr(expr: &mut Expr) {
             normalize_expr(&mut e.then_expr);
             normalize_expr(&mut e.else_expr);
         }
-        Expr::Assign(e) => {
-            normalize_expr(&mut e.target);
-            normalize_expr(&mut e.value);
-        }
         Expr::Call(e) => {
             normalize_expr(&mut e.callee);
             e.args
@@ -253,8 +265,6 @@ fn normalize_expr(expr: &mut Expr) {
             normalize_expr(&mut e.index);
         }
         Expr::New(e) => {
-            // `new Foo` is written `new Foo()`.
-            e.args_open = None;
             e.args
                 .items
                 .iter_mut()
@@ -373,15 +383,7 @@ fn normalize_type(ty: &mut Type) {
 }
 
 fn is_null(ty: &Type) -> bool {
-    let TypeKind::Named {
-        ident,
-        generic_params,
-    } = &ty.kind
-    else {
-        return false;
-    };
-
-    generic_params.is_empty() && matches!(ident.as_str(), "Null" | "Lang.Null" | "Toybox.Lang.Null")
+    matches!(&ty.kind, TypeKind::Named { ident, .. } if ident == "Null")
 }
 
 /// `a || (b || c)` as `(a || b) || c`, since the formatter drops parens that only regroup an
@@ -456,34 +458,22 @@ fn normalize_literal(value: &mut LiteralValue) {
         LiteralValue::Hex(text) | LiteralValue::HexLong(text) => {
             *text = text.to_ascii_lowercase();
         }
-        LiteralValue::Long(text) => *text = normalize_long(text),
+        LiteralValue::Long(text) => *text = text.to_ascii_lowercase(),
         LiteralValue::Float(lit) => {
             lit.digits = normalize_fraction(&lit.digits);
             lit.leading_dot = false;
             lit.exponent = lit.exponent.as_deref().map(normalize_exponent);
-            lit.suffix = lit.suffix.map(|suffix| suffix.to_ascii_lowercase());
         }
         LiteralValue::Double(lit) => {
             lit.digits = normalize_fraction(&lit.digits);
             lit.leading_dot = false;
             lit.exponent = lit.exponent.as_deref().map(normalize_exponent);
-            lit.suffix = lit.suffix.to_ascii_lowercase();
         }
         _ => {}
     }
 }
 
 /// A long keeps its text whole, so its fraction and exponent are split out like a float's.
-fn normalize_long(text: &str) -> String {
-    let body = &text[..text.len() - 1];
-    let (digits, exponent) = match body.find(['e', 'E']) {
-        Some(index) => (&body[..index], normalize_exponent(&body[index..])),
-        None => (body, String::new()),
-    };
-
-    format!("{}{exponent}l", normalize_fraction(digits))
-}
-
 fn normalize_fraction(digits: &str) -> String {
     let digits = match digits.strip_prefix('.') {
         Some(fraction) => format!("0.{fraction}"),

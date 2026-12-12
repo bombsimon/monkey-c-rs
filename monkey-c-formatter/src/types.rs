@@ -56,15 +56,15 @@ impl Printer<'_> {
             return self.kind_to_doc(&member.kind, true, slot);
         }
 
-        // Every `?` in the union becomes one `or Null`, or none when a member already is `Null`.
-        let expands_optional = self.nullable == Nullable::Union;
-        let members = || std::iter::once(ty).chain(ty.alternatives.iter().map(|a| &a.type_));
-        let adds_null =
-            expands_optional && members().any(|member| member.optional) && !members().any(is_null);
-        let keeps_optional = |member: &Type| member.optional && !expands_optional;
+        // monkeyc only takes a `?` on a type that isn't a union, so a member never has one.
+        let adds_null = self.nullable == Nullable::Union && ty.optional;
 
         let in_union = slot.in_union || adds_null || !ty.alternatives.is_empty();
-        let base = self.kind_to_doc(&ty.kind, keeps_optional(ty), TypeSlot { in_union, ..slot });
+        let base = self.kind_to_doc(
+            &ty.kind,
+            ty.optional && !adds_null,
+            TypeSlot { in_union, ..slot },
+        );
 
         if !adds_null && ty.alternatives.is_empty() {
             return base;
@@ -93,7 +93,7 @@ impl Printer<'_> {
             // of its own.
             let member = &alternative.type_;
             parts.push(self.drain_leading_doc(member.span.start));
-            parts.push(self.kind_to_doc(&member.kind, keeps_optional(member), member_slot));
+            parts.push(self.kind_to_doc(&member.kind, false, member_slot));
         }
 
         Doc::Concat(parts)
@@ -372,16 +372,9 @@ impl Printer<'_> {
 }
 
 /// Whether `ty` is a plain `Null`, including the fully qualified forms.
+/// `Null` can't be written with its module, unlike other types.
 fn is_null(ty: &Type) -> bool {
-    let TypeKind::Named {
-        ident,
-        generic_params,
-    } = &ty.kind
-    else {
-        return false;
-    };
-
-    generic_params.is_empty() && matches!(ident.as_str(), "Null" | "Lang.Null" | "Toybox.Lang.Null")
+    matches!(&ty.kind, TypeKind::Named { ident, .. } if ident == "Null")
 }
 
 fn is_method_with_return(kind: &TypeKind) -> bool {

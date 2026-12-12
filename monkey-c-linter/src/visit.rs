@@ -1,8 +1,8 @@
 //! A single walk over the AST that calls every rule at the nodes it checks. Adding a rule means
 //! calling its `check_*` function from the matching `dispatch_*` here.
 use monkey_c_parser::ast::{
-    Ast, Binding, CaseLabel, ElseBranch, EnumDecl, Expr, ForInit, IfStmt, ModuleDecl, Span, Stmt,
-    SwitchStmt, TryStmt, VarDecl,
+    Assignment, Ast, Binding, CaseLabel, ElseBranch, EnumDecl, Expr, ForInit, IfStmt, ModuleDecl,
+    Span, Stmt, SwitchStmt, TryStmt, VarDecl,
 };
 
 use crate::class_members::ClassMembers;
@@ -126,6 +126,14 @@ fn dispatch_try(try_stmt: &TryStmt, ctx: &LintContext, diags: &mut Vec<Diagnosti
     diags.extend(rules::empty_catch::check_try(try_stmt, ctx));
 }
 
+/// Called for every assignment, whether a statement or a `for` clause.
+fn dispatch_assignment(assignment: &Assignment, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
+    if let Assignment::Assign(assign) = assignment {
+        diags.extend(rules::compound_assignment::check_assign(assign, ctx));
+        diags.extend(rules::self_assignment::check_assign(assign, ctx));
+    }
+}
+
 /// `parent` is the expression `expr` is a direct operand of, if any.
 fn dispatch_expr(
     expr: &Expr,
@@ -134,13 +142,11 @@ fn dispatch_expr(
     diags: &mut Vec<Diagnostic>,
 ) {
     diags.extend(rules::bool_comparison::check_expr(expr, ctx));
-    diags.extend(rules::compound_assignment::check_expr(expr, ctx));
     diags.extend(rules::duplicate_dict_key::check_expr(expr, ctx));
     diags.extend(rules::if_same_then_else::check_expr(expr, ctx));
     diags.extend(rules::lang_format_arguments::check_expr(expr, ctx));
     diags.extend(rules::needless_bool::check_expr(expr, ctx));
     diags.extend(rules::negated_comparison::check_expr(expr, parent, ctx));
-    diags.extend(rules::self_assignment::check_expr(expr, ctx));
     diags.extend(rules::string_equality::check_expr(expr, ctx));
 }
 
@@ -226,9 +232,9 @@ fn walk_stmt(stmt: &Stmt, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
         }
         Stmt::For(s) => {
             match &s.header.inner.init {
-                Some(ForInit::Expr(exprs)) => {
-                    for e in exprs {
-                        walk_expr(e, ctx, diags);
+                Some(ForInit::Assignments(assignments)) => {
+                    for assignment in assignments {
+                        walk_assignment(assignment, ctx, diags);
                     }
                 }
                 Some(ForInit::Var(v)) => walk_var_decl(v, ctx, diags),
@@ -240,7 +246,7 @@ fn walk_stmt(stmt: &Stmt, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
             }
 
             for update in s.header.inner.update.iter().flatten() {
-                walk_expr(update, ctx, diags);
+                walk_assignment(update, ctx, diags);
             }
 
             walk_stmts(&s.body.stmts, ctx, diags);
@@ -275,6 +281,7 @@ fn walk_stmt(stmt: &Stmt, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
             }
         }
         Stmt::Var(v) => walk_var_decl(v, ctx, diags),
+        Stmt::Assignment(s) => walk_assignment(&s.assignment, ctx, diags),
         Stmt::Expr(s) => walk_expr(&s.expr, ctx, diags),
         Stmt::Break(_) | Stmt::Continue(_) => {}
     }
@@ -291,6 +298,18 @@ fn walk_if(s: &IfStmt, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
         Some(ElseBranch::Block(b)) => walk_stmts(&b.stmts, ctx, diags),
         Some(ElseBranch::If(inner)) => walk_if(inner, ctx, diags),
         None => {}
+    }
+}
+
+fn walk_assignment(assignment: &Assignment, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
+    dispatch_assignment(assignment, ctx, diags);
+
+    match assignment {
+        Assignment::Assign(assign) => {
+            walk_expr(&assign.target, ctx, diags);
+            walk_expr(&assign.value, ctx, diags);
+        }
+        Assignment::Increment(increment) => walk_expr(&increment.target, ctx, diags),
     }
 }
 
@@ -316,10 +335,6 @@ fn walk_operand(
             walk_operand(&t.condition, Some(expr), ctx, diags);
             walk_operand(&t.then_expr, Some(expr), ctx, diags);
             walk_operand(&t.else_expr, Some(expr), ctx, diags);
-        }
-        Expr::Assign(a) => {
-            walk_operand(&a.target, Some(expr), ctx, diags);
-            walk_operand(&a.value, Some(expr), ctx, diags);
         }
         Expr::Call(c) => {
             walk_operand(&c.callee, Some(expr), ctx, diags);

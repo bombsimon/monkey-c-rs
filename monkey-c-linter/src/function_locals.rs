@@ -3,9 +3,8 @@
 //! blocks share their reads and writes.
 use std::collections::HashSet;
 
-use monkey_c_parser::ast::{Expr, FunctionDecl, VarDecl};
+use monkey_c_parser::ast::{Assignment, Expr, FunctionDecl, VarDecl};
 
-use crate::structural::strip_parens;
 use crate::traverse::{self, Node};
 
 pub struct FunctionLocals<'a> {
@@ -41,19 +40,15 @@ impl<'a> FunctionLocals<'a> {
 
         traverse::stmts(&body.stmts, &mut |node| match node {
             Node::Var(decl) => locals.declarations.push(decl),
-            // `x++` inside an expression, like `g(x++)`, reads `x` as well.
-            Node::ExprStmt(stmt) => {
-                if let Expr::Unary(unary) = &stmt.expr
-                    && unary.operator.is_increment_or_decrement()
-                    && let Expr::Ident(ident) = strip_parens(&unary.operand)
-                {
-                    writes.insert(ident.span.start);
-                }
-            }
-            Node::Expr(Expr::Assign(assign)) => {
-                if let Expr::Ident(ident) = strip_parens(&assign.target) {
+            Node::Assignment(Assignment::Assign(assign)) => {
+                if let Expr::Ident(ident) = &assign.target {
                     writes.insert(ident.span.start);
                     collect_self_reads(&ident.name, &assign.value, &mut writes);
+                }
+            }
+            Node::Assignment(Assignment::Increment(increment)) => {
+                if let Expr::Ident(ident) = &increment.target {
+                    writes.insert(ident.span.start);
                 }
             }
             Node::Expr(Expr::Ident(ident)) => {
@@ -110,9 +105,7 @@ fn collect_self_reads(name: &str, value: &Expr, writes: &mut HashSet<usize>) {
             collect_self_reads(name, &binary.left, writes);
             collect_self_reads(name, &binary.right, writes);
         }
-        Expr::Unary(unary) if !unary.operator.is_increment_or_decrement() => {
-            collect_self_reads(name, &unary.operand, writes);
-        }
+        Expr::Unary(unary) => collect_self_reads(name, &unary.operand, writes),
         _ => {}
     }
 }
@@ -156,7 +149,7 @@ mod tests {
     #[test]
     fn tells_reads_from_writes() {
         with_locals(
-            "function f() { a = 1; b += 1; c++; --d; g(e++); h = h + 1; return i; }",
+            "function f() { a = 1; b += 1; c++; --d; g(e); h = h + 1; return i; }",
             |locals| {
                 for name in ["a", "b", "c", "d", "h"] {
                     assert!(locals.is_assigned(name), "{name}");

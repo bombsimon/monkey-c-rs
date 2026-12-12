@@ -573,16 +573,13 @@ fn collect_seq(nodes: &[Ast], spans: &mut Vec<Span>) {
     for (i, node) in nodes.iter().enumerate() {
         collect_ast(node, spans);
 
-        // Annotations are siblings of the declaration they decorate, so a comment above them has
-        // to reach past them to the declaration.
+        // An annotation is a sibling of the declaration it decorates, so a comment above it has to
+        // reach past it to the declaration.
         let Ast::Annotation(_, annotation) = node else {
             continue;
         };
 
-        let decorated = nodes[i + 1..]
-            .iter()
-            .find(|next| !matches!(next, Ast::Annotation(..)))
-            .and_then(Ast::span);
+        let decorated = nodes.get(i + 1).and_then(Ast::span);
 
         if let Some(decl) = decorated {
             spans.push(Span {
@@ -882,11 +879,10 @@ class foo {
     }
 
     #[test]
-    fn own_line_comment_reaches_past_annotations() {
+    fn own_line_comment_reaches_past_an_annotation() {
         let src = r#"
 // rafiki: ignore[naming-convention]
-(:test)
-(:debug)
+(:test :debug)
 function Foo() {}
 function Bar() {}
 "#;

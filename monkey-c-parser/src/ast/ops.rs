@@ -90,7 +90,7 @@ impl BinaryOperator {
     }
 }
 
-/// An operator with a single operand, before it like `-x` or after it like `x++`.
+/// An operator in front of a single operand, like `-x`.
 ///
 /// <https://developer.garmin.com/connect-iq/reference-guides/monkey-c-reference/#arithmetic-operators>
 #[derive(Debug, PartialEq)]
@@ -99,10 +99,6 @@ pub enum UnaryOperator {
     Neg,
     Not,
     BitNot,
-    PreInc,
-    PreDec,
-    PostInc,
-    PostDec,
     /// The legacy `@` in front of a resource like `@Rez.Strings.name`.
     ResourceRef,
 }
@@ -126,30 +122,32 @@ pub enum AssignOperator {
 }
 
 impl UnaryOperator {
-    /// The operator as written in source, the same for `++x` and `x++`.
+    /// The operator as written in source.
     pub fn as_str(&self) -> &'static str {
         match self {
             UnaryOperator::Pos => "+",
             UnaryOperator::Neg => "-",
             UnaryOperator::Not => "!",
             UnaryOperator::BitNot => "~",
-            UnaryOperator::PreInc => "++",
-            UnaryOperator::PreDec => "--",
-            UnaryOperator::PostInc => "++",
-            UnaryOperator::PostDec => "--",
             UnaryOperator::ResourceRef => "@",
         }
     }
+}
 
-    /// Whether the operator changes its operand, like `++x` or `x--`.
-    pub fn is_increment_or_decrement(&self) -> bool {
-        matches!(
-            self,
-            UnaryOperator::PreInc
-                | UnaryOperator::PreDec
-                | UnaryOperator::PostInc
-                | UnaryOperator::PostDec
-        )
+/// `++` or `--`, written before or after what it changes.
+#[derive(Debug, PartialEq)]
+pub enum IncrementOperator {
+    Increment,
+    Decrement,
+}
+
+impl IncrementOperator {
+    /// The operator as written in source.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            IncrementOperator::Increment => "++",
+            IncrementOperator::Decrement => "--",
+        }
     }
 }
 

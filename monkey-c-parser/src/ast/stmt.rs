@@ -1,4 +1,6 @@
-use crate::ast::{Expr, Ident, Parens, Position, Span, Type, VarDecl};
+use crate::ast::{
+    AssignOperator, Expr, Ident, IncrementOperator, Parens, Position, Span, Type, VarDecl,
+};
 
 /// A statement inside a function body.
 #[derive(Debug, PartialEq)]
@@ -28,16 +30,73 @@ pub enum Stmt {
     Throw(ThrowStmt),
     /// A local variable declaration, e.g. `var x = 1;`.
     Var(VarDecl),
-    /// An expression used as a statement, like a call or an assignment.
+    /// An assignment or increment, e.g. `x = 1;` or `x++;`.
+    Assignment(AssignmentStmt),
+    /// An expression used as a statement, like a call.
     Expr(ExprStmt),
 }
 
-/// An expression followed by `;`, such as an assignment or a call.
+/// An expression followed by `;`, such as a call.
 #[derive(Debug, PartialEq)]
 pub struct ExprStmt {
     pub expr: Expr,
     pub semi_pos: Position,
     pub span: Span,
+}
+
+/// An [`Assignment`] followed by `;`.
+#[derive(Debug, PartialEq)]
+pub struct AssignmentStmt {
+    pub assignment: Assignment,
+    pub semi_pos: Position,
+    pub span: Span,
+}
+
+/// A change to a variable, member or index. Monkey C only allows these as statements and `for`
+/// clauses, never inside an expression.
+///
+/// <https://developer.garmin.com/connect-iq/reference-guides/monkey-c-reference/#assignment-operators>
+#[derive(Debug, PartialEq)]
+pub enum Assignment {
+    Assign(Assign),
+    Increment(Increment),
+}
+
+/// Assigning a value, e.g. `foo = bar` or `biz += 1`.
+#[derive(Debug, PartialEq)]
+pub struct Assign {
+    pub target: Expr,
+    pub operator: AssignOperator,
+    pub op_pos: Position,
+    pub value: Expr,
+    pub span: Span,
+}
+
+/// Adding or subtracting one, e.g. `i++` or, with `prefix`, `--i`.
+#[derive(Debug, PartialEq)]
+pub struct Increment {
+    pub target: Expr,
+    pub operator: IncrementOperator,
+    pub prefix: bool,
+    pub span: Span,
+}
+
+impl Assignment {
+    /// What's changed, like `x` in `x += 1` or `me.count` in `me.count++`.
+    pub fn target(&self) -> &Expr {
+        match self {
+            Assignment::Assign(assign) => &assign.target,
+            Assignment::Increment(increment) => &increment.target,
+        }
+    }
+
+    /// The source range, without any `;`.
+    pub fn span(&self) -> &Span {
+        match self {
+            Assignment::Assign(assign) => &assign.span,
+            Assignment::Increment(increment) => &increment.span,
+        }
+    }
 }
 
 /// The statements between `{` and `}`, with the span covering both braces.
@@ -100,13 +159,13 @@ pub struct DoWhileStmt {
 }
 
 /// The init clause of a `for` loop, either a `var` declaration or one or more comma-separated
-/// expressions, e.g. `for (i = 0, j = 1; …)`.
+/// assignments, e.g. `for (i = 0, j = 1; …)`.
 ///
 /// <https://developer.garmin.com/connect-iq/reference-guides/monkey-c-reference/#loops>
 #[derive(Debug, PartialEq)]
 pub enum ForInit {
     Var(VarDecl),
-    Expr(Vec<Expr>),
+    Assignments(Vec<Assignment>),
 }
 
 /// The `(init; cond; update)` of a `for` loop, each part optional, with where its two `;` are.
@@ -116,7 +175,7 @@ pub struct ForHeader {
     pub first_semi: Position,
     pub condition: Option<Expr>,
     pub second_semi: Position,
-    pub update: Option<Vec<Expr>>,
+    pub update: Option<Vec<Assignment>>,
 }
 
 /// A for loop statement containing the header and block body.
@@ -219,6 +278,7 @@ impl Stmt {
             Stmt::Throw(s) => &s.span,
             Stmt::Break(s) | Stmt::Continue(s) => s,
             Stmt::Var(s) => &s.span,
+            Stmt::Assignment(s) => &s.span,
             Stmt::Expr(s) => &s.span,
         }
     }

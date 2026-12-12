@@ -1,7 +1,8 @@
 use crate::ast::{
-    BlockStmt, CaseLabel, CatchClause, DoWhileStmt, ElseBranch, Expr, ExprStmt, ForHeader, ForInit,
-    ForStmt, IfStmt, Modifiers, Parens, ReturnStmt, Span, Stmt, SwitchCase, SwitchStmt, ThrowStmt,
-    TryStmt, WhileStmt,
+    Assign, AssignOperator, Assignment, AssignmentStmt, BlockStmt, CaseLabel, CatchClause,
+    DoWhileStmt, ElseBranch, Expr, ExprStmt, ForHeader, ForInit, ForStmt, IfStmt, Increment,
+    IncrementOperator, Modifiers, Parens, ReturnStmt, Span, Stmt, SwitchCase, SwitchStmt,
+    ThrowStmt, TryStmt, WhileStmt,
 };
 use crate::parser::{Parser, ParserError};
 use crate::token;
@@ -45,7 +46,7 @@ impl Parser<'_> {
             token::Type::Try => self.parse_try_stmt(),
             token::Type::Throw => self.parse_throw_stmt(),
             token::Type::LBrace => Ok(Stmt::Block(self.parse_block()?)),
-            _ => self.parse_expr_stmt(),
+            _ => self.parse_expr_or_assignment_stmt(),
         }
     }
 
@@ -65,27 +66,122 @@ impl Parser<'_> {
         Ok(Parens { open, inner, close })
     }
 
-    fn parse_expression_list(&mut self) -> Result<Vec<Expr>, ParserError> {
-        let mut exprs = vec![self.parse_expression()?];
+    fn parse_assignment_list(&mut self) -> Result<Vec<Assignment>, ParserError> {
+        let mut assignments = vec![self.parse_assignment()?];
         while self.current_token == token::Type::Comma {
             self.advance();
-            exprs.push(self.parse_expression()?);
+            assignments.push(self.parse_assignment()?);
         }
 
-        Ok(exprs)
+        Ok(assignments)
     }
 
-    fn parse_expr_stmt(&mut self) -> Result<Stmt, ParserError> {
+    fn parse_expr_or_assignment_stmt(&mut self) -> Result<Stmt, ParserError> {
+        let start = self.current_token_start;
+
+        if increment_operator(&self.current_token).is_some() {
+            let assignment = self.parse_assignment()?;
+
+            return self.finish_assignment_stmt(assignment);
+        }
+
         let expr = self.parse_expression()?;
+        if self.at_assignment_operator() {
+            let assignment = self.parse_assignment_after(start, expr)?;
+
+            return self.finish_assignment_stmt(assignment);
+        }
+
         let semi = self.expect(token::Type::Semicolon)?;
 
         Ok(Stmt::Expr(ExprStmt {
             span: Span {
-                start: expr.span().start,
+                start,
                 end: semi.end,
             },
             expr,
             semi_pos: semi.start,
+        }))
+    }
+
+    fn finish_assignment_stmt(&mut self, assignment: Assignment) -> Result<Stmt, ParserError> {
+        let semi = self.expect(token::Type::Semicolon)?;
+
+        Ok(Stmt::Assignment(AssignmentStmt {
+            span: Span {
+                start: assignment.span().start,
+                end: semi.end,
+            },
+            assignment,
+            semi_pos: semi.start,
+        }))
+    }
+
+    /// Parse an assignment or increment, as a statement or `for` clause, without its `;`.
+    fn parse_assignment(&mut self) -> Result<Assignment, ParserError> {
+        let start = self.current_token_start;
+
+        if let Some(operator) = increment_operator(&self.current_token) {
+            self.advance();
+            let target = self.parse_postfix()?;
+
+            return Ok(Assignment::Increment(Increment {
+                span: Span {
+                    start,
+                    end: target.span().end,
+                },
+                target,
+                operator,
+                prefix: true,
+            }));
+        }
+
+        let target = self.parse_postfix()?;
+
+        self.parse_assignment_after(start, target)
+    }
+
+    fn at_assignment_operator(&self) -> bool {
+        increment_operator(&self.current_token).is_some()
+            || assign_operator(&self.current_token).is_some()
+    }
+
+    /// Parse the assignment or postfix increment of `target`, starting at the operator.
+    fn parse_assignment_after(
+        &mut self,
+        start: usize,
+        target: Expr,
+    ) -> Result<Assignment, ParserError> {
+        if let Some(operator) = increment_operator(&self.current_token) {
+            let end = self.advance().end;
+
+            return Ok(Assignment::Increment(Increment {
+                target,
+                operator,
+                prefix: false,
+                span: Span { start, end },
+            }));
+        }
+
+        let Some(operator) = assign_operator(&self.current_token) else {
+            return Err(self.parse_error(format!(
+                "Expected an assignment or increment, got {:?}",
+                self.current_token
+            )));
+        };
+
+        let op_pos = self.advance().start;
+        let value = self.parse_expression()?;
+
+        Ok(Assignment::Assign(Assign {
+            span: Span {
+                start,
+                end: value.span().end,
+            },
+            target,
+            operator,
+            op_pos,
+            value,
         }))
     }
 
@@ -103,10 +199,10 @@ impl Parser<'_> {
                 (Some(ForInit::Var(var_decl)), first_semi)
             }
             _ => {
-                let exprs = self.parse_expression_list()?;
+                let assignments = self.parse_assignment_list()?;
 
                 (
-                    Some(ForInit::Expr(exprs)),
+                    Some(ForInit::Assignments(assignments)),
                     self.expect(token::Type::Semicolon)?.start,
                 )
             }
@@ -122,7 +218,7 @@ impl Parser<'_> {
         let update = if self.current_token == token::Type::RParen {
             None
         } else {
-            Some(self.parse_expression_list()?)
+            Some(self.parse_assignment_list()?)
         };
         let close = self.expect(token::Type::RParen)?.end;
 
@@ -376,4 +472,31 @@ impl Parser<'_> {
             },
         }))
     }
+}
+
+fn increment_operator(token: &token::Type) -> Option<IncrementOperator> {
+    match token {
+        token::Type::PlusPlus => Some(IncrementOperator::Increment),
+        token::Type::MinusMinus => Some(IncrementOperator::Decrement),
+        _ => None,
+    }
+}
+
+fn assign_operator(token: &token::Type) -> Option<AssignOperator> {
+    let operator = match token {
+        token::Type::Assign => AssignOperator::Assign,
+        token::Type::AddAssign => AssignOperator::AddAssign,
+        token::Type::SubAssign => AssignOperator::SubAssign,
+        token::Type::MulAssign => AssignOperator::MulAssign,
+        token::Type::DivAssign => AssignOperator::DivAssign,
+        token::Type::ModAssign => AssignOperator::ModAssign,
+        token::Type::BitAndAssign => AssignOperator::BitAndAssign,
+        token::Type::BitOrAssign => AssignOperator::BitOrAssign,
+        token::Type::BitXorAssign => AssignOperator::BitXorAssign,
+        token::Type::LeftShiftAssign => AssignOperator::LeftShiftAssign,
+        token::Type::RightShiftAssign => AssignOperator::RightShiftAssign,
+        _ => return None,
+    };
+
+    Some(operator)
 }

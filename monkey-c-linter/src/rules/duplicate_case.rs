@@ -114,8 +114,6 @@ mod tests {
             "case instanceof Number: a(); case instanceof Float: b();",
             "case KEY_UP: a(); case Ui.KEY_UP: b();",
             "case foo(): a(); case foo(): b();",
-            "case i++: a(); case i++: b();",
-            "case i += 1: a(); case i += 1: b();",
             "case 1: a(); default: b();",
         ] {
             assert!(findings(cases).is_empty(), "{cases}");

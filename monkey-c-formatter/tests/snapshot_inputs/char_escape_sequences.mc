@@ -1,7 +1,6 @@
 function f() {
     var tab = '\t';
     var carriageReturn = '\r';
-    var nullEscape = '\0';
-    var hexEscape = '\x41';
+    var unicodeEscape = '\u0041';
     var doubleQuote = '\"';
 }

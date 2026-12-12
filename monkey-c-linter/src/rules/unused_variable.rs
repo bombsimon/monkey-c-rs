@@ -107,7 +107,6 @@ mod tests {
             "function f() { var a = 1; return a; }",
             "function f() { var a = 1; g(a); }",
             "function f() { var a = 1; a = g(a); return null; }",
-            "function f() { var a = 1; g(a++); }",
             "function f() { var a = [1]; a[0] = 2; }",
             "function f() { var a = new Foo(); a.x = 2; }",
             "function f() { for (var i = 0; i < 3; i++) { } }",

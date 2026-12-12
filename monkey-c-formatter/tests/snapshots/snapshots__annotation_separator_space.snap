@@ -5,7 +5,7 @@ expression: "format_with(ANNOTATIONS.trim(), |formatter| formatter)"
 (:first :second :third :fourth)
 function a() {}
 
-(:foo(1, 2) :bar(:sym))
+(:foo(1) :bar)
 function b() {}
 
 (:first /* second */ :second)

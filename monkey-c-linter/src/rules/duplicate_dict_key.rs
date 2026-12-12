@@ -107,8 +107,6 @@ mod tests {
             "key => 1, other => 2",
             "foo() => 1, foo() => 2",
             "new Foo() => 1, new Foo() => 2",
-            "i++ => 1, i++ => 2",
-            "(i = 1) => 1, (i = 1) => 2",
             "[1] => 1, [1] => 2",
         ] {
             assert!(findings(entries).is_empty(), "{entries}");
