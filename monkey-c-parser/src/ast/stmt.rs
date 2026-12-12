@@ -180,6 +180,7 @@ pub struct TryStmt {
     pub body: BlockStmt,
     pub catches: Vec<CatchClause>,
     pub finally: Option<BlockStmt>,
+    pub finally_kw_start: Option<Position>,
     pub span: Span,
 }
 

@@ -292,11 +292,14 @@ impl Parser<'_> {
             catches.push(self.parse_catch_clause()?);
         }
 
-        let finally = if self.current_token == token::Type::Finally {
-            self.advance();
-            Some(self.parse_block()?)
+        let finally_kw_start = if self.current_token == token::Type::Finally {
+            Some(self.advance().start)
         } else {
             None
+        };
+        let finally = match finally_kw_start {
+            Some(_) => Some(self.parse_block()?),
+            None => None,
         };
 
         if catches.is_empty() && finally.is_none() {
@@ -308,6 +311,7 @@ impl Parser<'_> {
             body,
             catches,
             finally,
+            finally_kw_start,
             span: Span {
                 start,
                 end: self.prev_token_end,
