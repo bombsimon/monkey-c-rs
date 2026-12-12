@@ -4,6 +4,8 @@ pub mod collapsible_if;
 pub mod compound_assignment;
 pub mod duplicate_case;
 pub mod duplicate_dict_key;
+pub mod empty_catch;
+pub mod empty_if_else;
 pub mod format_arguments;
 pub mod if_same_then_else;
 pub mod ifs_same_cond;
@@ -17,6 +19,7 @@ pub mod redundant_else;
 pub mod self_assignment;
 pub mod string_equality;
 pub mod super_initializer_call;
+pub mod too_many_arguments;
 pub mod unreachable_code;
 pub mod unused_ignore;
 pub mod unused_private_function;
@@ -77,6 +80,18 @@ pub const ALL: &[Rule] = &[
         name: duplicate_dict_key::RULE,
         summary: "A key repeated in the same dictionary literal",
         fix: FixAvailability::None,
+        enabled_by_default: true,
+    },
+    Rule {
+        name: empty_catch::RULE,
+        summary: "A `catch` block with nothing in it",
+        fix: FixAvailability::None,
+        enabled_by_default: true,
+    },
+    Rule {
+        name: empty_if_else::RULE,
+        summary: "An `if` or `else` block with nothing in it",
+        fix: FixAvailability::Safe,
         enabled_by_default: true,
     },
     Rule {
@@ -154,6 +169,12 @@ pub const ALL: &[Rule] = &[
     Rule {
         name: super_initializer_call::RULE,
         summary: "An `initialize` that doesn't call the parent's",
+        fix: FixAvailability::None,
+        enabled_by_default: true,
+    },
+    Rule {
+        name: too_many_arguments::RULE,
+        summary: "A function with more than 7 parameters",
         fix: FixAvailability::None,
         enabled_by_default: true,
     },

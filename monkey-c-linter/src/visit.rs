@@ -41,6 +41,7 @@ fn dispatch_document(nodes: &[Ast], ctx: &LintContext, diags: &mut Vec<Diagnosti
 fn dispatch_ast(ast: &Ast, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
     diags.extend(rules::super_initializer_call::check_ast(ast, ctx));
     diags.extend(rules::naming_convention::check_ast(ast, ctx));
+    diags.extend(rules::too_many_arguments::check_ast(ast, ctx));
     diags.extend(rules::local_shadows_member::check_ast(ast, ctx));
     diags.extend(rules::unused_private_function::check_ast(ast, ctx));
 }
@@ -177,6 +178,7 @@ fn walk_stmt(stmt: &Stmt, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
             }
         }
         Stmt::Try(s) => {
+            diags.extend(rules::empty_catch::check_try(s, ctx));
             walk_stmts(&s.body.stmts, ctx, diags);
 
             for catch in &s.catches {
@@ -202,6 +204,7 @@ fn walk_stmt(stmt: &Stmt, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
 /// Every `if` passes through here, the head of a chain and each `else if` alike.
 fn walk_if(s: &IfStmt, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
     diags.extend(rules::collapsible_if::check_if(s, ctx));
+    diags.extend(rules::empty_if_else::check_if(s, ctx));
 
     walk_expr(&s.condition.inner, ctx, diags);
     walk_stmts(&s.then_branch.stmts, ctx, diags);
