@@ -176,6 +176,7 @@ fn walk_stmt(stmt: &Stmt, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
             }
         }
         Stmt::Try(s) => {
+            diags.extend(rules::empty_catch::check_try(s, ctx));
             walk_stmts(&s.body.stmts, ctx, diags);
 
             for catch in &s.catches {
