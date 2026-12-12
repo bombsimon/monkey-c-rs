@@ -23,7 +23,7 @@ use crate::visit::LintContext;
 pub const RULE: &str = "if-same-then-else";
 
 /// Checks the whole chain at once, so it's only called with the head of an `if` chain.
-pub fn check_if(head: &IfStmt, _ctx: &LintContext) -> Vec<Diagnostic> {
+pub fn check_if_chain(head: &IfStmt, _ctx: &LintContext) -> Vec<Diagnostic> {
     let mut branches: Vec<&BlockStmt> = Vec::new();
     let mut current = head;
 
@@ -53,22 +53,22 @@ pub fn check_if(head: &IfStmt, _ctx: &LintContext) -> Vec<Diagnostic> {
         .collect()
 }
 
-pub fn check_expr(expr: &Expr, _ctx: &LintContext) -> Vec<Diagnostic> {
+pub fn check_expr(expr: &Expr, _ctx: &LintContext) -> Option<Diagnostic> {
     let Expr::Ternary(ternary) = expr else {
-        return Vec::new();
+        return None;
     };
 
     if !expr_eq(&ternary.then_expr, &ternary.else_expr) {
-        return Vec::new();
+        return None;
     }
 
-    vec![Diagnostic {
+    Some(Diagnostic {
         rule: RULE,
         message: "both branches of this ternary are the same, so the condition has no effect"
             .to_string(),
         span: *expr.span(),
         fix: None,
-    }]
+    })
 }
 
 #[cfg(test)]

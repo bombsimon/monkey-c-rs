@@ -25,7 +25,7 @@ pub const RULE: &str = "redundant-else";
 
 /// Checks the chain starting at `head`, which must be the head of an `if` chain: from an
 /// `else if`, the final `else` also depends on the branches before it.
-pub fn check_if(head: &IfStmt, ctx: &LintContext) -> Option<Diagnostic> {
+pub fn check_if_chain(head: &IfStmt, ctx: &LintContext) -> Option<Diagnostic> {
     let mut exits = Vec::new();
     let mut current = head;
 

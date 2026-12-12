@@ -19,120 +19,64 @@
 //!
 //! [conventions]: https://developer.garmin.com/connect-iq/monkey-c/coding-conventions/
 use convert_case::{Case, Casing};
-use monkey_c_parser::ast::{Ast, EnumDecl, FunctionDecl, Span, Stmt, VarDecl, Visibility};
+use monkey_c_parser::ast::{
+    Binding, ClassDecl, EnumDecl, FunctionDecl, ModuleDecl, Span, VarDecl, Visibility,
+};
 
 use crate::Diagnostic;
 use crate::visit::LintContext;
 
 pub const RULE: &str = "naming-convention";
 
-pub fn check_ast(ast: &Ast, _ctx: &LintContext) -> Vec<Diagnostic> {
-    let mut diags = Vec::new();
+pub fn check_class(class: &ClassDecl, _ctx: &LintContext) -> Option<Diagnostic> {
+    pascal(
+        &class.name.node,
+        header_span(class.span, class.brace_start),
+        "class",
+    )
+}
 
-    match ast {
-        Ast::Class(c) => {
-            check_pascal(
-                &c.name.node,
-                header_span(c.span, c.brace_start),
-                "class",
-                &mut diags,
-            );
+pub fn check_module(module: &ModuleDecl, _ctx: &LintContext) -> Option<Diagnostic> {
+    pascal(
+        &module.name.node,
+        header_span(module.span, module.brace_start),
+        "module",
+    )
+}
 
-            for member in &c.body {
-                check_class_member(member, &mut diags);
-            }
+pub fn check_function(function: &FunctionDecl, _ctx: &LintContext) -> Vec<Diagnostic> {
+    let name = camel(
+        &function.name.node,
+        header_span(function.span, function.parameters.open),
+        "function",
+    );
+    let parameters =
+        function.parameters.inner.iter().filter_map(|parameter| {
+            camel(&parameter.name.node, parameter.span, "function parameter")
+        });
+
+    name.into_iter().chain(parameters).collect()
+}
+
+/// Checks the names of a `var`, which is a local, a class member or a module variable depending on
+/// where it's declared.
+pub fn check_var_decl(decl: &VarDecl, ctx: &LintContext) -> Vec<Diagnostic> {
+    let private = is_non_public(decl.modifiers.visibility());
+    let check = |binding: &Binding| match (ctx.function, ctx.class) {
+        (Some(_), _) => camel(&binding.name.node, binding.span, "local variable"),
+        (None, Some(_)) if private => {
+            underscore_camel(&binding.name.node, binding.span, "private class member")
         }
-        Ast::Module(m) => {
-            check_pascal(
-                &m.name.node,
-                header_span(m.span, m.brace_start),
-                "module",
-                &mut diags,
-            );
-
-            for member in &m.body {
-                check_module_member(member, &mut diags);
-            }
-        }
-        Ast::Document(nodes, _) => {
-            for n in nodes {
-                check_module_member(n, &mut diags);
-            }
-        }
-        Ast::Function(f) => check_function(f, &mut diags),
-        Ast::Enum(e) => check_enum(e, &mut diags),
-        _ => {}
-    }
-
-    diags
-}
-
-/// Checks statement-level nodes. Only `var` declarations carry names to
-/// check; every other statement kind is a no-op here.
-pub fn check_stmt(stmt: &Stmt, _ctx: &LintContext) -> Vec<Diagnostic> {
-    let mut diags = Vec::new();
-
-    if let Stmt::Var(v) = stmt {
-        check_var_decl(v, &mut diags);
-    }
-
-    diags
-}
-
-/// Checks a local `var` declaration's binding names, whether it's a plain
-/// statement (`Stmt::Var`) or a `for`-loop init (`ForInit::Var`) — both
-/// share the same [`VarDecl`] shape.
-pub fn check_var_decl(v: &VarDecl, diags: &mut Vec<Diagnostic>) {
-    for b in &v.bindings {
-        check_camel(&b.name.node, b.span, "local variable", diags);
-    }
-}
-
-fn check_class_member(member: &Ast, diags: &mut Vec<Diagnostic>) {
-    if let Ast::Variable(v) = member {
-        check_class_var(v, diags);
-    }
-}
-
-fn check_module_member(member: &Ast, diags: &mut Vec<Diagnostic>) {
-    if let Ast::Variable(v) = member {
-        for b in &v.bindings {
-            check_camel(&b.name.node, b.span, "module variable", diags);
-        }
-    }
-}
-
-fn check_class_var(v: &VarDecl, diags: &mut Vec<Diagnostic>) {
-    let private = is_non_public(v.modifiers.visibility());
-    let label = if private {
-        "private class member"
-    } else {
-        "public class member"
+        (None, Some(_)) => camel(&binding.name.node, binding.span, "public class member"),
+        (None, None) => camel(&binding.name.node, binding.span, "module variable"),
     };
 
-    for b in &v.bindings {
-        if private {
-            check_underscore_camel(&b.name.node, b.span, label, diags);
-        } else {
-            check_camel(&b.name.node, b.span, label, diags);
-        }
-    }
+    decl.bindings.iter().filter_map(check).collect()
 }
 
-fn check_function(f: &FunctionDecl, diags: &mut Vec<Diagnostic>) {
-    check_camel(
-        &f.name.node,
-        header_span(f.span, f.parameters.open),
-        "function",
-        diags,
-    );
+pub fn check_enum(e: &EnumDecl, _ctx: &LintContext) -> Vec<Diagnostic> {
+    let mut diags = Vec::new();
 
-    for arg in &f.parameters.inner {
-        check_camel(&arg.name.node, arg.span, "function parameter", diags);
-    }
-}
-
-fn check_enum(e: &EnumDecl, diags: &mut Vec<Diagnostic>) {
     let mut all_screaming = true;
     for v in &e.variants {
         if !is_screaming_snake(&v.name) {
@@ -154,7 +98,7 @@ fn check_enum(e: &EnumDecl, diags: &mut Vec<Diagnostic>) {
     // variants and they each already pass the SCREAMING_SNAKE check — a
     // malformed variant would dominate any prefix comparison.
     if e.variants.len() < 2 || !all_screaming {
-        return;
+        return diags;
     }
 
     let Some(prefix_end) = e.variants[0].name.find('_') else {
@@ -165,7 +109,7 @@ fn check_enum(e: &EnumDecl, diags: &mut Vec<Diagnostic>) {
             fix: None,
         });
 
-        return;
+        return diags;
     };
 
     let prefix = &e.variants[0].name[..=prefix_end];
@@ -177,48 +121,53 @@ fn check_enum(e: &EnumDecl, diags: &mut Vec<Diagnostic>) {
             fix: None,
         });
     }
+
+    diags
 }
 
-fn check_pascal(name: &str, span: Span, label: &str, diags: &mut Vec<Diagnostic>) {
+fn pascal(name: &str, span: Span, label: &str) -> Option<Diagnostic> {
     if is_pascal(name) {
-        return;
+        return None;
     }
 
     let suggested = name.to_case(Case::Pascal);
-    diags.push(Diagnostic {
+
+    Some(Diagnostic {
         rule: RULE,
         message: format!("{label} `{name}` should be PascalCase, e.g. `{suggested}`"),
         span,
         fix: None,
-    });
+    })
 }
 
-fn check_camel(name: &str, span: Span, label: &str, diags: &mut Vec<Diagnostic>) {
+fn camel(name: &str, span: Span, label: &str) -> Option<Diagnostic> {
     if is_camel(name) {
-        return;
+        return None;
     }
 
     let suggested = name.trim_start_matches('_').to_case(Case::Camel);
-    diags.push(Diagnostic {
+
+    Some(Diagnostic {
         rule: RULE,
         message: format!("{label} `{name}` should be camelCase, e.g. `{suggested}`"),
         span,
         fix: None,
-    });
+    })
 }
 
-fn check_underscore_camel(name: &str, span: Span, label: &str, diags: &mut Vec<Diagnostic>) {
+fn underscore_camel(name: &str, span: Span, label: &str) -> Option<Diagnostic> {
     if is_underscore_camel(name) {
-        return;
+        return None;
     }
 
     let suggested = format!("_{}", name.trim_start_matches('_').to_case(Case::Camel));
-    diags.push(Diagnostic {
+
+    Some(Diagnostic {
         rule: RULE,
         message: format!("{label} `{name}` should be `_camelCase`, e.g. `{suggested}`"),
         span,
         fix: None,
-    });
+    })
 }
 
 fn is_pascal(name: &str) -> bool {

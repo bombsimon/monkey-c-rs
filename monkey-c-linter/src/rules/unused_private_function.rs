@@ -11,20 +11,17 @@
 //! Only the class itself can call a `private` function, so if nothing there refers to it, it's
 //! dead code taking up space on a watch with little memory. That holds for a `private` override of
 //! a parent's method too, like `onUpdate`, since neither the runtime nor the parent ever reaches it.
-use monkey_c_parser::ast::{Ast, ClassDecl, FunctionDecl, Visibility};
+use monkey_c_parser::ast::{ClassDecl, FunctionDecl, Visibility};
 
 use crate::Diagnostic;
-use crate::class_members::ClassMembers;
 use crate::visit::LintContext;
 
 pub const RULE: &str = "unused-private-function";
 
-pub fn check_ast(ast: &Ast, _ctx: &LintContext) -> Vec<Diagnostic> {
-    let Ast::Class(class) = ast else {
+pub fn check_class(class: &ClassDecl, ctx: &LintContext) -> Vec<Diagnostic> {
+    let Some(members) = ctx.class else {
         return Vec::new();
     };
-
-    let members = ClassMembers::collect(class);
 
     members
         .functions()

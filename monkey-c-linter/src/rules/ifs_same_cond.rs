@@ -22,7 +22,7 @@ use crate::visit::LintContext;
 
 pub const RULE: &str = "ifs-same-cond";
 
-pub fn check_if(head: &IfStmt, _ctx: &LintContext) -> Vec<Diagnostic> {
+pub fn check_if_chain(head: &IfStmt, _ctx: &LintContext) -> Vec<Diagnostic> {
     let mut seen: Vec<&Expr> = Vec::new();
     let mut diags = Vec::new();
 

@@ -16,57 +16,23 @@
 //! The `var` creates a local, so the member stays `null` and whatever reads it later silently does
 //! nothing. A member that's set anywhere in the class, or has an initializer, is left alone since
 //! reusing its name is then a choice rather than a slip.
-use monkey_c_parser::ast::{Ast, Binding};
+use monkey_c_parser::ast::{Binding, VarDecl};
 
 use crate::Diagnostic;
-use crate::class_members::ClassMembers;
-use crate::traverse::{self, Node};
 use crate::visit::LintContext;
 
 pub const RULE: &str = "local-shadows-member";
 
-pub fn check_ast(ast: &Ast, _ctx: &LintContext) -> Vec<Diagnostic> {
-    let Ast::Class(class) = ast else {
+pub fn check_var_decl(decl: &VarDecl, ctx: &LintContext) -> Vec<Diagnostic> {
+    let (Some(_), Some(members)) = (ctx.function, ctx.class) else {
         return Vec::new();
     };
 
-    let members = ClassMembers::collect(class);
-    let unset: Vec<&str> = members
-        .variables()
-        .filter(|member| member.initializer.is_none())
-        .map(|member| member.name.node.as_str())
-        .filter(|name| !members.is_assigned(name))
-        .collect();
-
-    if unset.is_empty() {
-        return Vec::new();
-    }
-
-    let mut diags = Vec::new();
-
-    for node in &class.body {
-        let Ast::Function(function) = node else {
-            continue;
-        };
-
-        let Some(body) = &function.body else {
-            continue;
-        };
-
-        traverse::stmts(&body.stmts, &mut |node| {
-            let Node::Var(decl) = node else {
-                return;
-            };
-
-            for binding in &decl.bindings {
-                if unset.contains(&binding.name.node.as_str()) {
-                    diags.push(diagnostic(binding));
-                }
-            }
-        });
-    }
-
-    diags
+    decl.bindings
+        .iter()
+        .filter(|binding| members.is_never_set(&binding.name.node))
+        .map(diagnostic)
+        .collect()
 }
 
 fn diagnostic(binding: &Binding) -> Diagnostic {

@@ -14,7 +14,7 @@
 //!
 //! There's no fix, like in rustc and ruff, since deleting code is too invasive for a finding that
 //! often means something was forgotten rather than left over.
-use monkey_c_parser::ast::Binding;
+use monkey_c_parser::ast::{Binding, FunctionDecl};
 
 use crate::Diagnostic;
 use crate::function_locals::FunctionLocals;
@@ -22,7 +22,7 @@ use crate::visit::LintContext;
 
 pub const RULE: &str = "unused-variable";
 
-pub fn check_function(ctx: &LintContext) -> Vec<Diagnostic> {
+pub fn check_function(_function: &FunctionDecl, ctx: &LintContext) -> Vec<Diagnostic> {
     let Some(locals) = ctx.locals else {
         return Vec::new();
     };

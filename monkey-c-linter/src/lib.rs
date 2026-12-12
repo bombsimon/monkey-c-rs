@@ -5,9 +5,12 @@
 //!
 //! # Adding a rule
 //!
-//! 1. Add a module under [`rules`] with a `RULE` name and a check function for the nodes it looks
-//!    at, such as `check_expr(&Expr, &LintContext) -> Option<Diagnostic>`.
-//! 2. Call the check from the matching `dispatch_*` function in [`visit`].
+//! 1. Add a module under [`rules`] with a `RULE` name and a `check_*` function named after the
+//!    node it looks at, such as `check_expr(&Expr, &LintContext)`. It returns an
+//!    `Option<Diagnostic>` when it reports on that node itself, which gives at most one finding, and
+//!    a `Vec<Diagnostic>` when it reports on parts of it, like the arms of a `switch`.
+//! 2. Call the check from the matching `dispatch_*` function in [`visit`], keeping each one in
+//!    alphabetical order.
 //! 3. List the rule in [`rules::ALL`], and give it a page under `docs/src/linter/rules` linked
 //!    from `SUMMARY.md`. Run `just update-docs` to refresh the rules table. Mark a fix that
 //!    changes what the code does with [`Fix::into_unsafe`], and the rule as

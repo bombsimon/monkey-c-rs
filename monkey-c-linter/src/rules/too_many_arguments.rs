@@ -6,7 +6,7 @@
 //!
 //! Arguments are only matched by position, so a long list is easy to call in the wrong order.
 //! Only the declaration is reported, not every call to it.
-use monkey_c_parser::ast::Ast;
+use monkey_c_parser::ast::FunctionDecl;
 
 use crate::Diagnostic;
 use crate::visit::LintContext;
@@ -26,12 +26,8 @@ impl Default for Options {
     }
 }
 
-pub fn check_ast(ast: &Ast, ctx: &LintContext) -> Option<Diagnostic> {
+pub fn check_function(function: &FunctionDecl, ctx: &LintContext) -> Option<Diagnostic> {
     let max_parameters = ctx.options.too_many_arguments.max_parameters;
-
-    let Ast::Function(function) = ast else {
-        return None;
-    };
 
     let count = function.parameters.inner.len();
     if count <= max_parameters {

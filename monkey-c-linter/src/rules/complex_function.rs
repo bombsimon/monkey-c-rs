@@ -6,7 +6,9 @@
 //! split a function up rather than a bug.
 //!
 //! See <https://en.wikipedia.org/wiki/Cyclomatic_complexity>.
-use monkey_c_parser::ast::{Ast, BinaryOperator, CaseLabel, ElseBranch, Expr, IfStmt, Stmt};
+use monkey_c_parser::ast::{
+    BinaryOperator, CaseLabel, ElseBranch, Expr, FunctionDecl, IfStmt, Stmt,
+};
 
 use crate::Diagnostic;
 use crate::traverse::{self, Node};
@@ -27,12 +29,8 @@ impl Default for Options {
     }
 }
 
-pub fn check_ast(ast: &Ast, ctx: &LintContext) -> Option<Diagnostic> {
+pub fn check_function(function: &FunctionDecl, ctx: &LintContext) -> Option<Diagnostic> {
     let max_complexity = ctx.options.complex_function.max_complexity;
-
-    let Ast::Function(function) = ast else {
-        return None;
-    };
 
     let body = function.body.as_ref()?;
     let complexity = 1 + statement_branches(&body.stmts) + expression_branches(&body.stmts);

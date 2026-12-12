@@ -1,7 +1,8 @@
 //! A single walk over the AST that calls every rule at the nodes it checks. Adding a rule means
 //! calling its `check_*` function from the matching `dispatch_*` here.
 use monkey_c_parser::ast::{
-    Ast, Binding, CaseLabel, ElseBranch, Expr, ForInit, FunctionDecl, IfStmt, Stmt,
+    Ast, Binding, CaseLabel, ClassDecl, ElseBranch, EnumDecl, Expr, ForInit, FunctionDecl, IfStmt,
+    ModuleDecl, Stmt, SwitchStmt, TryStmt, VarDecl,
 };
 
 use crate::class_members::ClassMembers;
@@ -18,22 +19,25 @@ pub struct LintContext<'a> {
     pub(crate) locals: Option<&'a FunctionLocals<'a>>,
 }
 
-/// `parent` is the expression `expr` is a direct operand of, if any.
-fn dispatch_expr(
-    expr: &Expr,
-    parent: Option<&Expr>,
-    ctx: &LintContext,
-    diags: &mut Vec<Diagnostic>,
-) {
-    diags.extend(rules::compound_assignment::check_expr(expr, ctx));
-    diags.extend(rules::bool_comparison::check_expr(expr, ctx));
-    diags.extend(rules::duplicate_dict_key::check_expr(expr, ctx));
-    diags.extend(rules::lang_format_arguments::check_expr(expr, ctx));
-    diags.extend(rules::if_same_then_else::check_expr(expr, ctx));
-    diags.extend(rules::needless_bool::check_expr(expr, ctx));
-    diags.extend(rules::negated_comparison::check_expr(expr, parent, ctx));
-    diags.extend(rules::self_assignment::check_expr(expr, ctx));
-    diags.extend(rules::string_equality::check_expr(expr, ctx));
+impl<'a> LintContext<'a> {
+    /// The context for the inside of a class with `members`.
+    fn in_class(&self, members: &'a ClassMembers<'a>) -> Self {
+        Self {
+            class: Some(members),
+            function: None,
+            locals: None,
+            ..*self
+        }
+    }
+
+    /// The context for the inside of `function`, which keeps the class it's in.
+    fn in_function(&self, function: &'a FunctionDecl, locals: &'a FunctionLocals<'a>) -> Self {
+        Self {
+            function: Some(function),
+            locals: Some(locals),
+            ..*self
+        }
+    }
 }
 
 /// Called once with the file's top-level declarations, for rules about the whole file.
@@ -41,18 +45,33 @@ fn dispatch_document(nodes: &[Ast], ctx: &LintContext, diags: &mut Vec<Diagnosti
     diags.extend(rules::one_class_per_file::check_document(nodes, ctx));
 }
 
-fn dispatch_ast(ast: &Ast, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
-    diags.extend(rules::super_initializer_call::check_ast(ast, ctx));
-    diags.extend(rules::naming_convention::check_ast(ast, ctx));
-    diags.extend(rules::complex_function::check_ast(ast, ctx));
-    diags.extend(rules::too_many_arguments::check_ast(ast, ctx));
-    diags.extend(rules::local_shadows_member::check_ast(ast, ctx));
-    diags.extend(rules::unused_private_function::check_ast(ast, ctx));
+fn dispatch_module(module: &ModuleDecl, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
+    diags.extend(rules::naming_convention::check_module(module, ctx));
 }
 
-/// Called once for every function, with its locals in `ctx`.
-fn dispatch_function(ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
-    diags.extend(rules::unused_variable::check_function(ctx));
+/// Called with the class's members in `ctx`.
+fn dispatch_class(class: &ClassDecl, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
+    diags.extend(rules::naming_convention::check_class(class, ctx));
+    diags.extend(rules::super_initializer_call::check_class(class, ctx));
+    diags.extend(rules::unused_private_function::check_class(class, ctx));
+}
+
+/// Called with the function and its locals in `ctx`.
+fn dispatch_function(function: &FunctionDecl, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
+    diags.extend(rules::complex_function::check_function(function, ctx));
+    diags.extend(rules::naming_convention::check_function(function, ctx));
+    diags.extend(rules::too_many_arguments::check_function(function, ctx));
+    diags.extend(rules::unused_variable::check_function(function, ctx));
+}
+
+fn dispatch_enum(decl: &EnumDecl, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
+    diags.extend(rules::naming_convention::check_enum(decl, ctx));
+}
+
+/// Called for every `var`, whether a member, a module variable, a local or a `for` loop's.
+fn dispatch_var_decl(decl: &VarDecl, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
+    diags.extend(rules::local_shadows_member::check_var_decl(decl, ctx));
+    diags.extend(rules::naming_convention::check_var_decl(decl, ctx));
 }
 
 /// Called once for every list of statements, like a block or a `case` arm.
@@ -61,35 +80,68 @@ fn dispatch_stmts(stmts: &[Stmt], ctx: &LintContext, diags: &mut Vec<Diagnostic>
     diags.extend(rules::unreachable_code::check_stmts(stmts, ctx));
 }
 
-fn dispatch_stmt(stmt: &Stmt, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
-    diags.extend(rules::naming_convention::check_stmt(stmt, ctx));
+/// Called once for every `if` chain, with its first `if`.
+fn dispatch_if_chain(head: &IfStmt, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
+    diags.extend(rules::if_same_then_else::check_if_chain(head, ctx));
+    diags.extend(rules::ifs_same_cond::check_if_chain(head, ctx));
+    diags.extend(rules::redundant_else::check_if_chain(head, ctx));
+}
+
+/// Called for every `if`, the head of a chain and each `else if` alike.
+fn dispatch_if(if_stmt: &IfStmt, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
+    diags.extend(rules::collapsible_if::check_if(if_stmt, ctx));
+    diags.extend(rules::empty_if_else::check_if(if_stmt, ctx));
+}
+
+fn dispatch_switch(switch: &SwitchStmt, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
+    diags.extend(rules::duplicate_case::check_switch(switch, ctx));
+    diags.extend(rules::switch_fallthrough::check_switch(switch, ctx));
+}
+
+fn dispatch_try(try_stmt: &TryStmt, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
+    diags.extend(rules::empty_catch::check_try(try_stmt, ctx));
+}
+
+/// `parent` is the expression `expr` is a direct operand of, if any.
+fn dispatch_expr(
+    expr: &Expr,
+    parent: Option<&Expr>,
+    ctx: &LintContext,
+    diags: &mut Vec<Diagnostic>,
+) {
+    diags.extend(rules::bool_comparison::check_expr(expr, ctx));
+    diags.extend(rules::compound_assignment::check_expr(expr, ctx));
+    diags.extend(rules::duplicate_dict_key::check_expr(expr, ctx));
+    diags.extend(rules::if_same_then_else::check_expr(expr, ctx));
+    diags.extend(rules::lang_format_arguments::check_expr(expr, ctx));
+    diags.extend(rules::needless_bool::check_expr(expr, ctx));
+    diags.extend(rules::negated_comparison::check_expr(expr, parent, ctx));
+    diags.extend(rules::self_assignment::check_expr(expr, ctx));
+    diags.extend(rules::string_equality::check_expr(expr, ctx));
 }
 
 /// Walk `ast`, calling every rule at each node it checks.
 pub fn walk(ast: &Ast, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
-    dispatch_ast(ast, ctx, diags);
-
     match ast {
         Ast::Document(nodes, _) => {
             dispatch_document(nodes, ctx, diags);
+
             for node in nodes {
                 walk(node, ctx, diags);
             }
         }
         Ast::Module(decl) => {
+            dispatch_module(decl, ctx, diags);
+
             for node in &decl.body {
                 walk(node, ctx, diags);
             }
         }
         Ast::Class(decl) => {
             let members = ClassMembers::collect(decl);
-            let class_ctx = LintContext {
-                source: ctx.source,
-                options: ctx.options,
-                class: Some(&members),
-                function: None,
-                locals: None,
-            };
+            let class_ctx = ctx.in_class(&members);
+
+            dispatch_class(decl, &class_ctx, diags);
 
             for node in &decl.body {
                 walk(node, &class_ctx, diags);
@@ -97,28 +149,18 @@ pub fn walk(ast: &Ast, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
         }
         Ast::Function(decl) => {
             let locals = FunctionLocals::collect(decl);
-            let function_ctx = LintContext {
-                source: ctx.source,
-                options: ctx.options,
-                class: ctx.class,
-                function: Some(decl),
-                locals: Some(&locals),
-            };
+            let function_ctx = ctx.in_function(decl, &locals);
 
-            dispatch_function(&function_ctx, diags);
+            dispatch_function(decl, &function_ctx, diags);
 
             if let Some(body) = &decl.body {
                 walk_stmts(&body.stmts, &function_ctx, diags);
             }
         }
-        Ast::Variable(decl) => walk_bindings(&decl.bindings, ctx, diags),
+        Ast::Variable(decl) => walk_var_decl(decl, ctx, diags),
         Ast::Const(decl) => walk_bindings(&decl.bindings, ctx, diags),
-        Ast::Typedef(_)
-        | Ast::Enum(_)
-        | Ast::Import(_)
-        | Ast::Using(_)
-        | Ast::Annotation(_, _)
-        | Ast::Eof => {}
+        Ast::Enum(decl) => dispatch_enum(decl, ctx, diags),
+        Ast::Typedef(_) | Ast::Import(_) | Ast::Using(_) | Ast::Annotation(_, _) | Ast::Eof => {}
     }
 }
 
@@ -130,6 +172,11 @@ fn walk_stmts(stmts: &[Stmt], ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
     }
 }
 
+fn walk_var_decl(decl: &VarDecl, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
+    dispatch_var_decl(decl, ctx, diags);
+    walk_bindings(&decl.bindings, ctx, diags);
+}
+
 fn walk_bindings(bindings: &[Binding], ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
     for binding in bindings {
         if let Some(init) = &binding.initializer {
@@ -139,15 +186,10 @@ fn walk_bindings(bindings: &[Binding], ctx: &LintContext, diags: &mut Vec<Diagno
 }
 
 fn walk_stmt(stmt: &Stmt, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
-    dispatch_stmt(stmt, ctx, diags);
-
     match stmt {
         Stmt::Block(b) => walk_stmts(&b.stmts, ctx, diags),
         Stmt::If(s) => {
-            // Only at the head of a chain, since it checks the whole chain at once.
-            diags.extend(rules::if_same_then_else::check_if(s, ctx));
-            diags.extend(rules::ifs_same_cond::check_if(s, ctx));
-            diags.extend(rules::redundant_else::check_if(s, ctx));
+            dispatch_if_chain(s, ctx, diags);
             walk_if(s, ctx, diags);
         }
         Stmt::While(s) => {
@@ -165,10 +207,7 @@ fn walk_stmt(stmt: &Stmt, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
                         walk_expr(e, ctx, diags);
                     }
                 }
-                Some(ForInit::Var(v)) => {
-                    rules::naming_convention::check_var_decl(v, diags);
-                    walk_bindings(&v.bindings, ctx, diags);
-                }
+                Some(ForInit::Var(v)) => walk_var_decl(v, ctx, diags),
                 None => {}
             }
 
@@ -183,8 +222,7 @@ fn walk_stmt(stmt: &Stmt, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
             walk_stmts(&s.body.stmts, ctx, diags);
         }
         Stmt::Switch(s) => {
-            diags.extend(rules::duplicate_case::check_switch(s, ctx));
-            diags.extend(rules::switch_fallthrough::check_switch(s, ctx));
+            dispatch_switch(s, ctx, diags);
             walk_expr(&s.discriminant.inner, ctx, diags);
             for case in &s.cases {
                 if let CaseLabel::Value(e) = &case.label {
@@ -195,7 +233,7 @@ fn walk_stmt(stmt: &Stmt, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
             }
         }
         Stmt::Try(s) => {
-            diags.extend(rules::empty_catch::check_try(s, ctx));
+            dispatch_try(s, ctx, diags);
             walk_stmts(&s.body.stmts, ctx, diags);
 
             for catch in &s.catches {
@@ -212,7 +250,7 @@ fn walk_stmt(stmt: &Stmt, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
                 walk_expr(v, ctx, diags);
             }
         }
-        Stmt::Var(v) => walk_bindings(&v.bindings, ctx, diags),
+        Stmt::Var(v) => walk_var_decl(v, ctx, diags),
         Stmt::Expr(s) => walk_expr(&s.expr, ctx, diags),
         Stmt::Break(_) | Stmt::Continue(_) => {}
     }
@@ -220,8 +258,7 @@ fn walk_stmt(stmt: &Stmt, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
 
 /// Every `if` passes through here, the head of a chain and each `else if` alike.
 fn walk_if(s: &IfStmt, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
-    diags.extend(rules::collapsible_if::check_if(s, ctx));
-    diags.extend(rules::empty_if_else::check_if(s, ctx));
+    dispatch_if(s, ctx, diags);
 
     walk_expr(&s.condition.inner, ctx, diags);
     walk_stmts(&s.then_branch.stmts, ctx, diags);
