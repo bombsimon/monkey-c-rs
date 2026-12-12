@@ -172,7 +172,7 @@ pub const ALL: &[Rule] = &[
     Rule {
         name: unused_variable::RULE,
         summary: "A local variable that's never read",
-        fix: FixAvailability::Safe,
+        fix: FixAvailability::None,
         enabled_by_default: true,
     },
 ];

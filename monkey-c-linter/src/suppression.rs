@@ -8,7 +8,6 @@ use std::ops::Range;
 use monkey_c_parser::ast::{Ast, CommentStmt, ElseBranch, IfStmt, Span, Stmt};
 use monkey_c_parser::parser::ParseOutput;
 
-use crate::lines::{line_range, own_lines};
 use crate::rules::{self, invalid_directive, unused_ignore};
 use crate::{Diagnostic, Fix};
 
@@ -283,12 +282,18 @@ fn rule_problem(name: &str) -> Option<String> {
 /// The span to delete to remove `comment`: its whole line when it's alone on it, or the comment
 /// and the space before it when it trails code.
 fn removal(comment: Span, source: &str) -> Span {
-    if let Some(lines) = own_lines(comment, source) {
-        return lines;
-    }
-
     let line_start = line_range(source, comment.start).start;
+    let line_end = line_range(source, comment.end).end;
+
     let before = &source[line_start..comment.start];
+    let after = &source[comment.end..line_end];
+
+    if before.trim().is_empty() && after.trim().is_empty() {
+        return Span {
+            start: line_start,
+            end: (line_end + 1).min(source.len()),
+        };
+    }
 
     Span {
         start: line_start + before.trim_end().len(),
@@ -541,6 +546,13 @@ fn next_token(source: &str, mut pos: usize, comments: &[CommentStmt]) -> usize {
 
         pos = comment.span.end;
     }
+}
+
+fn line_range(source: &str, pos: usize) -> Range<usize> {
+    let start = source[..pos].rfind('\n').map_or(0, |i| i + 1);
+    let end = source[pos..].find('\n').map_or(source.len(), |i| pos + i);
+
+    start..end
 }
 
 /// The spans of every declaration and statement a suppression comment can sit above.
@@ -1055,7 +1067,6 @@ var a = 1; // rafiki: ignore[compound-assignment]
 function f() {
     // rafiki: ignore[compound-assignment] no longer needed
     var a = 1;
-    return a;
 }
 "#;
 
@@ -1064,7 +1075,6 @@ function f() {
             r#"
 function f() {
     var a = 1;
-    return a;
 }
 "#
         );

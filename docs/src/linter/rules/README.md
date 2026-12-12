@@ -32,5 +32,5 @@ what the code does, and only run with
 | [`unreachable-code`](./unreachable-code)               | Statements that can never run                                | None   | On      |
 | [`unused-ignore`](./unused-ignore)                     | A rule in a `rafiki: ignore` comment with nothing to silence | Safe   | On      |
 | [`unused-private-function`](./unused-private-function) | A `private` function that's never used in its class          | None   | On      |
-| [`unused-variable`](./unused-variable)                 | A local variable that's never read                           | Safe   | On      |
+| [`unused-variable`](./unused-variable)                 | A local variable that's never read                           | None   | On      |
 <!-- end rules -->

@@ -17,7 +17,6 @@
 //! Findings silenced by a `rafiki: ignore` comment are dropped by [`lint`], so a rule never has to
 //! look at comments for that.
 mod class_members;
-mod lines;
 pub mod rules;
 mod structural;
 pub mod suppression;

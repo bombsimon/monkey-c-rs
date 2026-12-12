@@ -12,21 +12,20 @@
 //! other local of the same name is read either. Names starting with `_` are left alone, like in
 //! Rust and ruff, to mark a value that's unused on purpose.
 //!
-//! The fix deletes the declaration when it's the only thing on its lines, it declares one name,
-//! nothing assigns to it later and its value is a literal or a name, so no call is lost.
+//! There's no fix, like in rustc and ruff, since deleting code is too invasive for a finding that
+//! often means something was forgotten rather than left over.
 use std::collections::HashSet;
 
 use monkey_c_parser::ast::{Ast, Binding, Expr, FunctionDecl, UnaryOperator, VarDecl};
 
-use crate::lines::own_lines;
+use crate::Diagnostic;
 use crate::structural::strip_parens;
 use crate::traverse::{self, Node};
 use crate::visit::LintContext;
-use crate::{Diagnostic, Fix};
 
 pub const RULE: &str = "unused-variable";
 
-pub fn check_ast(ast: &Ast, ctx: &LintContext) -> Vec<Diagnostic> {
+pub fn check_ast(ast: &Ast, _ctx: &LintContext) -> Vec<Diagnostic> {
     let Ast::Function(function) = ast else {
         return Vec::new();
     };
@@ -36,40 +35,30 @@ pub fn check_ast(ast: &Ast, ctx: &LintContext) -> Vec<Diagnostic> {
     usage
         .declarations
         .iter()
-        .flat_map(|decl| decl.bindings.iter().map(move |binding| (*decl, binding)))
-        .filter(|(_, binding)| {
+        .flat_map(|decl| decl.bindings.iter())
+        .filter(|binding| {
             let name = binding.name.node.as_str();
 
             !name.starts_with('_') && !usage.read.contains(name)
         })
-        .map(|(decl, binding)| diagnostic(decl, binding, &usage, ctx))
+        .map(|binding| diagnostic(binding, &usage))
         .collect()
 }
 
-fn diagnostic(decl: &VarDecl, binding: &Binding, usage: &Usage, ctx: &LintContext) -> Diagnostic {
+fn diagnostic(binding: &Binding, usage: &Usage) -> Diagnostic {
     let name = binding.name.node.as_str();
-    let assigned = usage.assigned.contains(name);
 
-    let message = if assigned {
+    let message = if usage.assigned.contains(name) {
         format!("`{name}` is assigned to but never read")
     } else {
         format!("`{name}` is never read")
     };
 
-    let removable = !assigned
-        && decl.bindings.len() == 1
-        && binding.initializer.as_deref().is_none_or(is_trivial);
-
-    let fix = removable
-        .then(|| own_lines(decl.span, ctx.source))
-        .flatten()
-        .map(|lines| Fix::single(lines, ""));
-
     Diagnostic {
         rule: RULE,
         message,
         span: binding.name.span,
-        fix,
+        fix: None,
     }
 }
 
@@ -135,19 +124,10 @@ fn is_step(operator: &UnaryOperator) -> bool {
     )
 }
 
-/// A value that can be dropped without losing anything it does. Even indexing or dividing can
-/// throw, so only plain values count.
-fn is_trivial(expr: &Expr) -> bool {
-    matches!(
-        strip_parens(expr),
-        Expr::Lit(_) | Expr::Ident(_) | Expr::Me(_) | Expr::Self_(_)
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use super::RULE;
-    use crate::test_support::{fix_rules, lint_rules};
+    use crate::test_support::lint_rules;
 
     /// The source text of each finding in `src`.
     fn flagged(src: &str) -> Vec<&str> {
@@ -158,39 +138,20 @@ mod tests {
     }
 
     #[test]
-    fn removes_an_unused_literal() {
+    fn flags_an_unused_local_without_a_fix() {
         let src = "function onUpdate(dc) {
     var width = dc.getWidth();
     var label = \"Steps\";
+    var unset;
 
     dc.drawText(width / 2, 10, FONT, \"Hi\", JUSTIFY);
 }
 ";
+        let findings = lint_rules(src, &[RULE]);
 
-        assert_eq!(flagged(src), ["label"]);
-        assert_eq!(
-            fix_rules(src, &[RULE]),
-            "function onUpdate(dc) {
-    var width = dc.getWidth();
-
-    dc.drawText(width / 2, 10, FONT, \"Hi\", JUSTIFY);
-}
-"
-        );
-    }
-
-    #[test]
-    fn keeps_a_declaration_whose_value_does_something() {
-        for src in [
-            "function f(dc) {\n    var width = dc.getWidth();\n}\n",
-            "function f(a) {\n    var first = a[0];\n}\n",
-            "function f(a) {\n    var half = a / 0;\n}\n",
-        ] {
-            let findings = lint_rules(src, &[RULE]);
-
-            assert_eq!(findings.len(), 1, "{src}");
-            assert!(findings[0].fix.is_none(), "{src}");
-        }
+        assert_eq!(flagged(src), ["label", "unset"]);
+        assert_eq!(findings[0].message, "`label` is never read");
+        assert!(findings.iter().all(|finding| finding.fix.is_none()));
     }
 
     #[test]
@@ -207,32 +168,13 @@ mod tests {
 
         assert_eq!(findings.len(), 1);
         assert_eq!(findings[0].message, "`count` is assigned to but never read");
-        assert!(findings[0].fix.is_none());
     }
 
     #[test]
     fn flags_each_unused_name_of_a_declaration() {
         let src = "function f() {\n    var a = 1, b = 2, c = 3;\n    g(b);\n}\n";
-        let findings = lint_rules(src, &[RULE]);
 
         assert_eq!(flagged(src), ["a", "c"]);
-        assert!(findings.iter().all(|finding| finding.fix.is_none()));
-    }
-
-    #[test]
-    fn flags_a_declaration_without_a_value() {
-        let src = "function f() {\n    var unused;\n    g();\n}\n";
-
-        assert_eq!(fix_rules(src, &[RULE]), "function f() {\n    g();\n}\n");
-    }
-
-    #[test]
-    fn keeps_the_fix_off_a_shared_line() {
-        let src = "function f() {\n    var unused = 1; g();\n}\n";
-        let findings = lint_rules(src, &[RULE]);
-
-        assert_eq!(findings.len(), 1);
-        assert!(findings[0].fix.is_none());
     }
 
     #[test]

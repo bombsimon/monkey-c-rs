@@ -17,13 +17,6 @@ read. A `++` inside an expression, like `g(count++)`, does.
 Names are matched across the whole function, so a local is only reported when
 no other local of the same name is read either.
 
-## Fix
-
-The fix removes the declaration when its value is a literal or another
-variable, so nothing it does is lost. It's left out when the value has a call,
-an index or any other operation, when the variable is assigned to later, when
-the `var` declares more than one name, or when something else shares its line.
-
 ## What it leaves alone
 
 - Parameters, since SDK callbacks like `onUpdate(dc)` have fixed signatures.
@@ -35,18 +28,13 @@ the `var` declares more than one name, or when something else shares its line.
 ## Example
 
 ```monkey-c
-// Before
 function onUpdate(dc as Dc) as Void {
     var width = dc.getWidth();
-    var label = "Steps";
-
-    dc.drawText(width / 2, 10, Graphics.FONT_SMALL, "Hi", Graphics.TEXT_JUSTIFY_CENTER);
-}
-
-// After
-function onUpdate(dc as Dc) as Void {
-    var width = dc.getWidth();
+    var label = "Steps"; // flagged
 
     dc.drawText(width / 2, 10, Graphics.FONT_SMALL, "Hi", Graphics.TEXT_JUSTIFY_CENTER);
 }
 ```
+
+There's no fix, like in `rustc` and `ruff`. Deleting code is too invasive, and
+an unused local often means something was forgotten rather than left over.
