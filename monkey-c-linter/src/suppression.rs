@@ -1044,7 +1044,12 @@ var a = 1; // rafiki: ignore[compound-assignment]
 "#;
         let output = Parser::new(src).parse().expect("parse");
 
-        let findings = crate::lint_selected(&output, src, |rule| rule != "compound-assignment");
+        let findings = crate::lint_selected(
+            &output,
+            src,
+            &crate::rules::RuleOptions::default(),
+            |rule| rule != "compound-assignment",
+        );
 
         assert!(findings.is_empty());
     }
@@ -1056,7 +1061,12 @@ var a = 1; // rafiki: ignore[compound-assignment]
 "#;
         let output = Parser::new(src).parse().expect("parse");
 
-        let findings = crate::lint_selected(&output, src, |rule| rule != unused_ignore::RULE);
+        let findings = crate::lint_selected(
+            &output,
+            src,
+            &crate::rules::RuleOptions::default(),
+            |rule| rule != unused_ignore::RULE,
+        );
 
         assert!(findings.is_empty());
     }

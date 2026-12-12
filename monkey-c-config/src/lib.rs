@@ -21,7 +21,9 @@ mod source;
 pub use crate::error::Error;
 pub use crate::files::{FilesConfig, FilesSettings};
 pub use crate::format::{FormatConfig, FormatSettings, NumbersConfig};
-pub use crate::lint::{ALL_RULES, LintConfig, LintSettings};
+pub use crate::lint::{
+    ALL_RULES, ComplexFunctionConfig, LintConfig, LintSettings, TooManyArgumentsConfig,
+};
 pub use crate::paths::{PathMatcher, PathRules};
 pub use crate::source::{ConfigSource, ResolvedConfig};
 

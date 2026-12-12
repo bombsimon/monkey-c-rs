@@ -2,8 +2,8 @@
 //! default changes or a key is added. This keeps it honest.
 
 use monkey_c_config::{
-    Config, FilesConfig, FilesSettings, FormatConfig, FormatSettings, LintConfig, LintSettings,
-    NumbersConfig,
+    ComplexFunctionConfig, Config, FilesConfig, FilesSettings, FormatConfig, FormatSettings,
+    LintConfig, LintSettings, NumbersConfig, TooManyArgumentsConfig,
 };
 
 use std::fs;
@@ -64,7 +64,15 @@ fn every_setting_is_documented_at_its_default() {
         exclude: lint_exclude,
         per_file_ignores,
         unsafe_fixes,
+        too_many_arguments,
+        complex_function,
     } = &lint;
+    let Some(TooManyArgumentsConfig { max_parameters }) = too_many_arguments else {
+        panic!("`[lint.too-many-arguments]` is documented");
+    };
+    let Some(ComplexFunctionConfig { max_complexity }) = complex_function else {
+        panic!("`[lint.complex-function]` is documented");
+    };
     let FilesConfig {
         exclude: files_exclude,
         respect_gitignore,
@@ -80,6 +88,7 @@ fn every_setting_is_documented_at_its_default() {
     assert!(leading_zero.is_some() && trailing_zeros.is_some());
     assert!(enable.is_some() && extend_enable.is_some() && disable.is_some());
     assert!(unsafe_fixes.is_some() && respect_gitignore.is_some());
+    assert!(max_parameters.is_some() && max_complexity.is_some());
     assert_eq!(*format_exclude, Some(Vec::new()));
     assert_eq!(*lint_exclude, Some(Vec::new()));
     assert_eq!(*files_exclude, Some(Vec::new()));

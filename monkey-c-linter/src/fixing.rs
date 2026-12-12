@@ -4,6 +4,7 @@
 //! fixed again, like ruff and ESLint do, until a pass changes nothing.
 use monkey_c_parser::parser::{ParseOutput, Parser};
 
+use crate::rules::RuleOptions;
 use crate::{Diagnostic, Fix, apply_fixes, lint_selected};
 
 /// The most passes before giving up, like ESLint. Five were enough for every file in the corpus,
@@ -28,15 +29,16 @@ pub enum FixStop {
 }
 
 /// Fix `source`, whose `findings` are already known, until no fix that `applies` changes it.
-/// Each pass lints with the rules `selected` accepts.
+/// Each pass lints with `options` and the rules `selected` accepts.
 pub fn fix_until_stable(
     source: &str,
     findings: Vec<Diagnostic>,
+    options: &RuleOptions,
     selected: impl Fn(&str) -> bool,
     applies: impl Fn(&Fix) -> bool,
 ) -> FixOutcome {
     settle(source, findings, applies, |output, source| {
-        lint_selected(output, source, &selected)
+        lint_selected(output, source, options, &selected)
     })
 }
 
@@ -94,12 +96,19 @@ mod tests {
     use monkey_c_parser::parser::Parser;
 
     use super::{FixStop, MAX_FIX_PASSES, fix_until_stable, settle};
+    use crate::rules::RuleOptions;
     use crate::{Diagnostic, Fix, lint};
 
     fn fix_all(source: &str) -> super::FixOutcome {
         let output = Parser::new(source).parse().expect("parse");
 
-        fix_until_stable(source, lint(&output, source), |_| true, |_| true)
+        fix_until_stable(
+            source,
+            lint(&output, source),
+            &RuleOptions::default(),
+            |_| true,
+            |_| true,
+        )
     }
 
     /// A finding whose fix replaces the whole of `source` with `replacement`.
@@ -167,7 +176,13 @@ function f(a, b, x) {
     fn leaves_fixes_that_dont_apply() {
         let source = "function f(a) { return a == true; }";
         let output = Parser::new(source).parse().expect("parse");
-        let outcome = fix_until_stable(source, lint(&output, source), |_| true, Fix::is_safe);
+        let outcome = fix_until_stable(
+            source,
+            lint(&output, source),
+            &RuleOptions::default(),
+            |_| true,
+            Fix::is_safe,
+        );
 
         assert_eq!(outcome.source, source);
         assert_eq!(outcome.remaining.len(), 1);

@@ -32,6 +32,7 @@ pub mod visit;
 use monkey_c_parser::ast::Span;
 use monkey_c_parser::parser::ParseOutput;
 
+use crate::rules::RuleOptions;
 use crate::suppression::Suppressions;
 use crate::visit::LintContext;
 
@@ -103,20 +104,23 @@ impl Fix {
     }
 }
 
-/// Run all rules over `output` and return their diagnostics, in source order.
+/// Run all rules with their default options over `output` and return their diagnostics, in
+/// source order.
 pub fn lint(output: &ParseOutput, source: &str) -> Vec<Diagnostic> {
-    lint_selected(output, source, |_| true)
+    lint_selected(output, source, &RuleOptions::default(), |_| true)
 }
 
-/// Like [`lint`], but only reports the rules `selected` accepts. Findings silenced by a
-/// `rafiki: ignore` comment are dropped either way, so their fixes are never applied.
+/// Like [`lint`], but with `options` and only reporting the rules `selected` accepts. Findings
+/// silenced by a `rafiki: ignore` comment are dropped either way, so their fixes are never applied.
 pub fn lint_selected(
     output: &ParseOutput,
     source: &str,
+    options: &RuleOptions,
     selected: impl Fn(&str) -> bool,
 ) -> Vec<Diagnostic> {
     let ctx = LintContext {
         source,
+        options,
         class: None,
         function: None,
         locals: None,
@@ -183,16 +187,23 @@ mod tests {
 mod test_support {
     use monkey_c_parser::parser::Parser;
 
-    use crate::{Diagnostic, apply_fixes, lint};
+    use crate::rules::RuleOptions;
+    use crate::{Diagnostic, apply_fixes, lint_selected};
 
     /// The findings of `rules` in `src`.
     pub(crate) fn lint_rules(src: &str, rules: &[&str]) -> Vec<Diagnostic> {
+        lint_rules_with(src, rules, &RuleOptions::default())
+    }
+
+    /// The findings of `rules` in `src`, linted with `options`.
+    pub(crate) fn lint_rules_with(
+        src: &str,
+        rules: &[&str],
+        options: &RuleOptions,
+    ) -> Vec<Diagnostic> {
         let output = Parser::new(src).parse().expect("parse");
 
-        lint(&output, src)
-            .into_iter()
-            .filter(|diagnostic| rules.contains(&diagnostic.rule))
-            .collect()
+        lint_selected(&output, src, options, |rule| rules.contains(&rule))
     }
 
     /// `src` with the fixes for the findings of `rules` applied.

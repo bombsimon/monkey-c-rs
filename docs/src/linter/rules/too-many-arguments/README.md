@@ -1,6 +1,6 @@
 # `too-many-arguments`
 
-Flags a function with more than 7 parameters.
+Flags a function with more than 7 parameters, or the limit you set.
 
 ## Why
 
@@ -11,7 +11,13 @@ reads better.
 ## What it flags
 
 Function declarations with more than 7 parameters, the same limit as `clippy`.
-The limit can't be changed yet.
+Change it with
+[`max-parameters`](../../../configuration/settings#too-many-arguments-max-parameters):
+
+```toml
+[lint.too-many-arguments]
+max-parameters = 5
+```
 
 ## What it leaves alone
 

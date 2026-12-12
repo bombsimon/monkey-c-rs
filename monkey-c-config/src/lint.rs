@@ -1,4 +1,4 @@
-use monkey_c_linter::rules;
+use monkey_c_linter::rules::{self, RuleOptions};
 use serde::Deserialize;
 
 use std::collections::BTreeMap;
@@ -15,6 +15,7 @@ pub struct LintSettings {
     pub extend_enable: Vec<String>,
     pub disable: Vec<String>,
     pub unsafe_fixes: bool,
+    pub options: RuleOptions,
 }
 
 impl LintSettings {
@@ -39,6 +40,22 @@ impl LintSettings {
 
         if let Some(unsafe_fixes) = config.unsafe_fixes {
             self.unsafe_fixes = unsafe_fixes;
+        }
+
+        if let Some(max_parameters) = config
+            .too_many_arguments
+            .as_ref()
+            .and_then(|rule| rule.max_parameters)
+        {
+            self.options.too_many_arguments.max_parameters = max_parameters;
+        }
+
+        if let Some(max_complexity) = config
+            .complex_function
+            .as_ref()
+            .and_then(|rule| rule.max_complexity)
+        {
+            self.options.complex_function.max_complexity = max_complexity;
         }
 
         self
@@ -99,6 +116,22 @@ pub struct LintConfig {
     pub exclude: Option<Vec<String>>,
     pub per_file_ignores: Option<BTreeMap<String, Vec<String>>>,
     pub unsafe_fixes: Option<bool>,
+    pub too_many_arguments: Option<TooManyArgumentsConfig>,
+    pub complex_function: Option<ComplexFunctionConfig>,
+}
+
+/// The `[lint.too-many-arguments]` table.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "kebab-case")]
+pub struct TooManyArgumentsConfig {
+    pub max_parameters: Option<usize>,
+}
+
+/// The `[lint.complex-function]` table.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "kebab-case")]
+pub struct ComplexFunctionConfig {
+    pub max_complexity: Option<usize>,
 }
 
 impl LintConfig {
@@ -287,6 +320,33 @@ mod tests {
 
         assert!(settings.selects_with_default("quiet", true));
         assert!(!settings.selects_with_default("noisy", false));
+    }
+
+    #[test]
+    fn rule_tables_set_their_rules_options() {
+        let config: LintConfig = toml::from_str(
+            "[too-many-arguments]\nmax-parameters = 5\n\n[complex-function]\nmax-complexity = 15\n",
+        )
+        .expect("config parses");
+        let settings = LintSettings::default().with_overrides(&config);
+
+        assert_eq!(settings.options.too_many_arguments.max_parameters, 5);
+        assert_eq!(settings.options.complex_function.max_complexity, 15);
+    }
+
+    #[test]
+    fn rules_keep_their_default_options_without_a_table() {
+        let settings = LintSettings::default().with_overrides(&LintConfig::default());
+
+        assert_eq!(settings.options, RuleOptions::default());
+    }
+
+    #[test]
+    fn unknown_keys_in_a_rule_table_are_errors() {
+        let error = toml::from_str::<LintConfig>("[too-many-arguments]\nmax-args = 5\n")
+            .expect_err("rejected");
+
+        assert!(error.to_string().contains("max-args"), "{error}");
     }
 
     #[test]

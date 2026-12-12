@@ -2,9 +2,8 @@
 
 use ariadne::{Color, Fmt, Label, Report, ReportKind, Source};
 use monkey_c_config::{FilesSettings, LintSettings, PathRules};
-use monkey_c_linter::{
-    Diagnostic, Fix, FixStop, MAX_FIX_PASSES, fix_until_stable, lint_selected, rules,
-};
+use monkey_c_linter::rules::{self, RuleOptions};
+use monkey_c_linter::{Diagnostic, Fix, FixStop, MAX_FIX_PASSES, fix_until_stable, lint_selected};
 
 use std::fs;
 use std::io;
@@ -54,13 +53,7 @@ pub fn run(global: &GlobalArgs, args: &LintArgs) -> io::Result<bool> {
 
         let selected = |rule: &str| lint_settings.selects(rule) && !ignored.contains(&rule);
 
-        lint_target(
-            target,
-            args.fix,
-            lint_settings.unsafe_fixes,
-            &selected,
-            &renderer,
-        )
+        lint_target(target, args.fix, &lint_settings, &selected, &renderer)
     })
 }
 
@@ -93,20 +86,21 @@ fn validate_rule_names<'a>(names: impl Iterator<Item = &'a str>) -> io::Result<(
 fn lint_target(
     target: Target<'_>,
     fix: bool,
-    unsafe_fixes: bool,
+    lint_settings: &LintSettings,
     selected: &dyn Fn(&str) -> bool,
     renderer: &Renderer,
 ) -> io::Result<bool> {
     let label = target.label();
     let source = renderer.read_target(target)?;
 
-    let initial_findings = findings(&source, selected, &label, renderer)?;
+    let options = &lint_settings.options;
+    let initial_findings = findings(&source, options, selected, &label, renderer)?;
 
     // Fixing is meaningless for stdin: there is no file to rewrite, so the
     // findings are reported instead.
     let (source, findings) = if let (true, Target::File(path)) = (fix, target) {
-        let outcome = fix_until_stable(&source, initial_findings, selected, |fix| {
-            unsafe_fixes || fix.is_safe()
+        let outcome = fix_until_stable(&source, initial_findings, options, selected, |fix| {
+            lint_settings.unsafe_fixes || fix.is_safe()
         });
 
         if outcome.source != source {
@@ -134,13 +128,14 @@ fn lint_target(
 
 fn findings(
     source: &str,
+    options: &RuleOptions,
     selected: &dyn Fn(&str) -> bool,
     label: &str,
     renderer: &Renderer,
 ) -> io::Result<Vec<Diagnostic>> {
     let output = renderer.parse(label, source)?;
 
-    Ok(lint_selected(&output, source, selected))
+    Ok(lint_selected(&output, source, options, selected))
 }
 
 /// Render a single finding to stderr — coloured caret with file:line:col, source
@@ -311,8 +306,14 @@ mod tests {
     #[test]
     fn a_parse_error_stops_linting_the_target() {
         let renderer = Renderer::new(false);
-        let error =
-            findings("class {{{", &|_| true, "test", &renderer).expect_err("broken source fails");
+        let error = findings(
+            "class {{{",
+            &RuleOptions::default(),
+            &|_| true,
+            "test",
+            &renderer,
+        )
+        .expect_err("broken source fails");
 
         assert!(diagnostics::is_already_reported(&error));
     }
@@ -326,8 +327,14 @@ mod tests {
         let path = dir.path().join("Two.mc");
         fs::write(&path, "class A {\n}\nclass B {\n}\n").expect("write fixture");
 
-        let clean =
-            lint_target(Target::File(&path), true, false, &|_| true, &renderer).expect("lints");
+        let clean = lint_target(
+            Target::File(&path),
+            true,
+            &LintSettings::default(),
+            &|_| true,
+            &renderer,
+        )
+        .expect("lints");
 
         assert!(!clean, "an unfixable finding must fail the run");
     }
@@ -338,15 +345,28 @@ mod tests {
         // `Foo_bar` violates the naming convention for a class.
         let source = "class Foo_bar {\n}\n";
 
-        let all = findings(source, &|_| true, "test", &renderer).expect("lints");
+        let all = findings(
+            source,
+            &RuleOptions::default(),
+            &|_| true,
+            "test",
+            &renderer,
+        )
+        .expect("lints");
         assert!(
             all.iter().any(|f| f.rule == "naming-convention"),
             "the fixture triggers naming-convention"
         );
 
         let settings = settings(&[], &["naming-convention"]);
-        let filtered =
-            findings(source, &|rule| settings.selects(rule), "test", &renderer).expect("lints");
+        let filtered = findings(
+            source,
+            &settings.options,
+            &|rule| settings.selects(rule),
+            "test",
+            &renderer,
+        )
+        .expect("lints");
         assert!(filtered.iter().all(|f| f.rule != "naming-convention"));
     }
 }
