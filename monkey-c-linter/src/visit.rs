@@ -203,7 +203,7 @@ fn walk_stmt(stmt: &Stmt, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
 /// Every `if` passes through here, the head of a chain and each `else if` alike.
 fn walk_if(s: &IfStmt, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
     diags.extend(rules::collapsible_if::check_if(s, ctx));
-    diags.extend(rules::empty_block::check_if(s, ctx));
+    diags.extend(rules::empty_if_else::check_if(s, ctx));
 
     walk_expr(&s.condition.inner, ctx, diags);
     walk_stmts(&s.then_branch.stmts, ctx, diags);

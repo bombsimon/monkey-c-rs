@@ -1,4 +1,4 @@
-//! `empty-block` - flag an `if`, `else if` or `else` block with nothing in it.
+//! `empty-if-else` - flag an `if`, `else if` or `else` block with nothing in it.
 //!
 //! ```monkeyc
 //! if (isActive) {
@@ -16,7 +16,7 @@ use monkey_c_parser::ast::{ElseBranch, IfStmt, Span};
 use crate::visit::LintContext;
 use crate::{Diagnostic, Fix, blocks};
 
-pub const RULE: &str = "empty-block";
+pub const RULE: &str = "empty-if-else";
 
 /// Checks `if_stmt` and its own `else`, so every `if` of a chain must be passed in on its own.
 pub fn check_if(if_stmt: &IfStmt, ctx: &LintContext) -> Vec<Diagnostic> {
@@ -155,7 +155,7 @@ mod tests {
                 // Nothing to do while paused
             } else { h(); } }",
             "function f() { if (a) { g(); } else { /* not yet */ } }",
-            // Empty functions, loops and `catch` blocks are other rules' business.
+            // Only `if` and `else` blocks count.
             "function onHide() {}",
             "function f() { while (poll()) {} for (;;) {} do {} while (a); }",
             "function f() { try { g(); } catch (e) {} }",
@@ -179,7 +179,7 @@ mod tests {
             let ignored = apply_fixes(src, [&fix]);
 
             assert!(
-                ignored.contains("{ // rafiki: ignore[empty-block]"),
+                ignored.contains("{ // rafiki: ignore[empty-if-else]"),
                 "{ignored}"
             );
             assert!(
