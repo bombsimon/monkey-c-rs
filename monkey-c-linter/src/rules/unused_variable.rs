@@ -44,7 +44,7 @@ fn diagnostic(binding: &Binding, locals: &FunctionLocals) -> Diagnostic {
         format!("`{name}` is never read")
     };
 
-    Diagnostic::new(RULE, message, binding.name.span)
+    Diagnostic::new(RULE, message, binding.name.span).with_unnecessary(binding.name.span)
 }
 
 #[cfg(test)]

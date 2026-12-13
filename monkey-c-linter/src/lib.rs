@@ -54,6 +54,9 @@ pub struct Diagnostic {
     /// What the finding is about. Only its start decides which `rafiki: ignore` comment covers it.
     pub span: Span,
     pub fix: Option<Fix>,
+    /// Code that does nothing and could be deleted, so an editor can fade it. It may be wider
+    /// than `span`, such as a whole function when `span` is its name.
+    pub unnecessary: Option<Span>,
 }
 
 impl Diagnostic {
@@ -64,6 +67,7 @@ impl Diagnostic {
             message: message.into(),
             span,
             fix: None,
+            unnecessary: None,
         }
     }
 
@@ -71,6 +75,14 @@ impl Diagnostic {
     pub fn with_fix(self, fix: impl Into<Option<Fix>>) -> Self {
         Self {
             fix: fix.into(),
+            ..self
+        }
+    }
+
+    /// The same finding, marking `span` as code that could be deleted.
+    pub fn with_unnecessary(self, span: Span) -> Self {
+        Self {
+            unnecessary: Some(span),
             ..self
         }
     }
