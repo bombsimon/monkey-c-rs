@@ -1,0 +1,13 @@
+---
+source: monkey-c-formatter/tests/snapshots.rs
+input_file: monkey-c-formatter/tests/snapshot_inputs/nullable_cast_then_or.mc
+---
+import Toybox.Lang;
+
+class C {
+    function f(a, b) {
+        var bits = a as Number? | b;
+        var either = a as Boolean? or b;
+        return [bits, either];
+    }
+}

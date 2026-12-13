@@ -30,6 +30,12 @@ impl Parser<'_> {
                 break;
             }
 
+            // monkeyc only takes a `?` on a type that isn't a union, so after a nullable cast like
+            // `a as Boolean? or b` the cast has ended and the operator applies to it.
+            if is_cast && ty.optional {
+                break;
+            }
+
             self.advance();
             ty.alternatives.push(UnionAlternative {
                 separator,

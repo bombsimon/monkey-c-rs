@@ -56,7 +56,6 @@ impl Printer<'_> {
             return self.kind_to_doc(&member.kind, true, slot);
         }
 
-        // monkeyc only takes a `?` on a type that isn't a union, so a member never has one.
         let adds_null = self.nullable == Nullable::Union && ty.optional;
 
         let in_union = slot.in_union || adds_null || !ty.alternatives.is_empty();
@@ -89,11 +88,11 @@ impl Printer<'_> {
             );
             parts.push(Doc::text(format!(" {separator} ")));
 
-            // A member is a single type, so this is all `type_in_slot` would do, minus a `Null`
-            // of its own.
+            // A member is a single type, so this is all `type_in_slot` would do. monkeyc rejects a
+            // `?` on one, but it's kept as written so formatting never drops a `Null`.
             let member = &alternative.type_;
             parts.push(self.drain_leading_doc(member.span.start));
-            parts.push(self.kind_to_doc(&member.kind, false, member_slot));
+            parts.push(self.kind_to_doc(&member.kind, member.optional, member_slot));
         }
 
         Doc::Concat(parts)

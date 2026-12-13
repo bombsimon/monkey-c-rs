@@ -818,6 +818,24 @@ fn test_cast_union_type() {
         "expected bitwise OR binary expr, got {:?}",
         init
     );
+
+    // A union can't take a `?`, so a nullable cast ends there and `or` or `|` applies to it.
+    for src in [
+        "function f() { var x = a as Boolean? or b; }",
+        "function f() { var x = a as Number? | b; }",
+    ] {
+        let f = first_function(src);
+        let Stmt::Var(v) = &fn_body(&f).stmts[0] else {
+            panic!("expected var in `{src}`");
+        };
+
+        let init = v.bindings[0].initializer.as_ref().unwrap();
+        assert!(
+            matches!(init.as_ref(), Expr::Binary(_)),
+            "expected binary expr in `{src}`, got {:?}",
+            init
+        );
+    }
 }
 
 #[test]

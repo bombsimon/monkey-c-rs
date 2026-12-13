@@ -38,8 +38,9 @@ up any layout a fix leaves behind.
 of writing is 8.1.0 to 9.3.1. The compiler is the source of truth for what
 Monkey C allows, since there's no complete spec. Code that every one of those
 versions rejects, like `if (x = 1)` or `new Foo` without parentheses, isn't
-parsed. That keeps the formatter and linter free of cases that can never
-compile, and a file that doesn't parse is reported instead of formatted.
+supported. Most of it fails to parse. The rest may still be formatted, but
+never into code that means something else. That keeps the formatter and linter
+free of cases that can never compile.
 
 ## Same result everywhere
 
