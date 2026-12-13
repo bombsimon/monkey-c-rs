@@ -18,4 +18,5 @@ pub(crate) fn diagnostic(rule: &str, span: Span, fix: Fix) -> Diagnostic {
         span,
     )
     .with_fix(fix)
+    .with_unnecessary(span)
 }

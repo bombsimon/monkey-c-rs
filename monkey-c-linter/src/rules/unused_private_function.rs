@@ -45,7 +45,7 @@ fn diagnostic(class: &ClassDecl, function: &FunctionDecl) -> Diagnostic {
         None => format!("private function `{name}` is never used in `{class_name}`"),
     };
 
-    Diagnostic::new(RULE, message, function.name.span)
+    Diagnostic::new(RULE, message, function.name.span).with_unnecessary(function.span)
 }
 
 #[cfg(test)]
@@ -101,6 +101,19 @@ mod tests {
              `Base`, remove `private`, since a parent never calls a private override"
         );
         assert!(findings[0].fix.is_none());
+    }
+
+    #[test]
+    fn marks_the_whole_function_as_unnecessary() {
+        let src = "class Foo { private function f() { g(); } }";
+        let findings = lint_rules(src, &[RULE]);
+
+        let unnecessary = findings[0].unnecessary.expect("marked as unnecessary");
+
+        assert_eq!(
+            &src[unnecessary.start..unnecessary.end],
+            "private function f() { g(); }"
+        );
     }
 
     #[test]

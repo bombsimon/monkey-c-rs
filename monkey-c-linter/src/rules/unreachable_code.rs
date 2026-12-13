@@ -42,14 +42,19 @@ pub fn check_stmts(stmts: &[Stmt], _ctx: &LintContext) -> Option<Diagnostic> {
     let first = rest.first()?;
     let last = rest.last()?;
 
-    Some(Diagnostic::new(
-        RULE,
-        format!("this code can never run, since it comes after {reason}"),
-        Span {
-            start: first.span().start,
-            end: last.span().end,
-        },
-    ))
+    let span = Span {
+        start: first.span().start,
+        end: last.span().end,
+    };
+
+    Some(
+        Diagnostic::new(
+            RULE,
+            format!("this code can never run, since it comes after {reason}"),
+            span,
+        )
+        .with_unnecessary(span),
+    )
 }
 
 #[cfg(test)]
