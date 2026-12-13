@@ -10,7 +10,7 @@
 //! Inside the function the name refers to the parameter, so the member is never set. When that's
 //! the case the message suggests `me.x = x`. Index accesses are left alone since the index could
 //! have side effects, and there's no fix since the intended code depends on what the author meant.
-use monkey_c_parser::ast::{AssignOperator, Expr};
+use monkey_c_parser::ast::{Assign, AssignOperator, Expr};
 
 use crate::Diagnostic;
 use crate::structural::strip_parens;
@@ -18,11 +18,7 @@ use crate::visit::{LintContext, Scope};
 
 pub const RULE: &str = "self-assignment";
 
-pub fn check_expr(expr: &Expr, ctx: &LintContext) -> Option<Diagnostic> {
-    let Expr::Assign(assign) = expr else {
-        return None;
-    };
-
+pub fn check_assign(assign: &Assign, ctx: &LintContext) -> Option<Diagnostic> {
     if assign.operator != AssignOperator::Assign {
         return None;
     }
@@ -48,7 +44,7 @@ pub fn check_expr(expr: &Expr, ctx: &LintContext) -> Option<Diagnostic> {
 /// The name in `target` when it's a parameter of the function hiding a member of its class, the
 /// mix-up this rule mostly catches.
 fn shadowed_member<'a>(target: &'a Expr, ctx: &LintContext) -> Option<&'a str> {
-    let Expr::Ident(ident) = strip_parens(target) else {
+    let Expr::Ident(ident) = target else {
         return None;
     };
 
@@ -116,7 +112,6 @@ mod tests {
             "a.b.c = a.b.c;",
             "a.b = (a).b;",
             "$.x = $.x;",
-            "foo(x = x);",
         ] {
             assert_eq!(findings(stmt).len(), 1, "{stmt}");
         }
@@ -135,7 +130,7 @@ mod tests {
     fn suggests_setting_the_member_a_parameter_hides() {
         for class_body in [
             "var stopsEndpoint; function initialize(stopsEndpoint) { stopsEndpoint = stopsEndpoint; }",
-            "function initialize(stopsEndpoint) { (stopsEndpoint) = stopsEndpoint; } var stopsEndpoint;",
+            "function initialize(stopsEndpoint) { stopsEndpoint = (stopsEndpoint); } var stopsEndpoint;",
         ] {
             assert_eq!(
                 class_findings(class_body),
@@ -194,7 +189,7 @@ mod tests {
             "x += x;",
             "x -= x;",
             "x = x + 0;",
-            // The index could have side effects, like `a[i++] = a[i++]`.
+            // The index could have side effects, like `a[next()] = a[next()]`.
             "a[i] = a[i];",
             "a[0] = a[0];",
             "foo().x = foo().x;",

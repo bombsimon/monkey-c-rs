@@ -230,7 +230,7 @@ impl std::fmt::Display for Type {
             // Literals
             Type::Boolean(b) => write!(f, "{b}"),
             Type::Char(s) => write!(f, "'{s}'"),
-            Type::Double(n) => write!(f, "{}{}", n.digits, n.suffix),
+            Type::Double(n) => write!(f, "{}d", n.digits),
             Type::Float(n) => write!(f, "{}", n.digits),
             Type::Hex(s) => write!(f, "0x{s}"),
             Type::HexLong(s) => write!(f, "0x{s}l"),

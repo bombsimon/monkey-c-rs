@@ -3,11 +3,11 @@ function f() {
         g();
     }
     // c
-    catch (e) {
+    catch (e instanceof E) {
         h();
     }
     // d
-    catch (e instanceof E) {
+    catch (e) {
         h();
     } // e
     finally {

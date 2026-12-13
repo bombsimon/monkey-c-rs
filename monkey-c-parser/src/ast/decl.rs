@@ -42,7 +42,6 @@ pub struct Parameter {
     pub name: Spanned<Ident>,
     pub type_: Option<Type>,
     pub as_kw_start: Option<Position>,
-    pub initializer: Option<Box<Expr>>,
     pub span: Span,
 }
 
@@ -70,13 +69,13 @@ pub struct VarDecl {
     pub span: Span,
 }
 
-/// One entry inside an annotation group: a symbol name and optional arguments, e.g. `:foo` or
+/// One entry inside an annotation group: a symbol name and an optional argument, e.g. `:foo` or
 /// `:typecheck(false)`. Entries may be separated by commas or only by whitespace, and the
 /// formatter keeps whichever was written.
 #[derive(Debug, PartialEq)]
 pub struct AnnotationEntry {
     pub name: Symbol,
-    pub args: Vec<Expr>,
+    pub argument: Option<Expr>,
     pub preceding_comma_pos: Option<Position>,
     pub span: Span,
 }

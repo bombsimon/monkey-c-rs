@@ -2,7 +2,7 @@
 source: monkey-c-formatter/tests/snapshots.rs
 expression: "format_with(MODIFIERS.trim(), |formatter|\nformatter.with_modifier_order(ModifierOrder::Preserve),)"
 ---
-static public module M {
+public class C {
     static private const MAX = 10;
     static public function create() as Void {}
 

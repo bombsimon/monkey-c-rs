@@ -7,9 +7,5 @@ function f() {
     var tab = "a\tb";
     var backspace = "a\bb";
     var formFeed = "a\fb";
-    var verticalTab = "a\vb";
-    var nullEscape = "a\0b";
-    var hexEscape = "\x41\x7A";
     var unicodeEscape = "\u0041\u00e9";
-    var unknownEscape = "\q\z";
 }

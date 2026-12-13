@@ -12,10 +12,9 @@
 //! The target may be an identifier, a member access (`obj.x`), or an index
 //! access (`arr[i]`), as long as the same shape appears on the left of the
 //! binary RHS and every subexpression in the target is side-effect-free.
-//! A target whose receiver or index contains a call, a `new`, an assignment,
-//! or a `++` / `--` is skipped — rewriting `arr[next()] = arr[next()] + 1`
+//! A target whose receiver or index contains a call or a `new` is skipped — rewriting `arr[next()] = arr[next()] + 1`
 //! to `arr[next()] += 1` would call `next()` once instead of twice.
-use monkey_c_parser::ast::{AssignOperator, BinaryOperator, Expr, LiteralValue};
+use monkey_c_parser::ast::{Assign, AssignOperator, BinaryOperator, Expr, LiteralValue};
 
 use crate::snippet::quotable;
 use crate::structural::is_pure;
@@ -24,11 +23,7 @@ use crate::{Diagnostic, Fix};
 
 pub const RULE: &str = "compound-assignment";
 
-pub fn check_expr(expr: &Expr, ctx: &LintContext) -> Option<Diagnostic> {
-    let Expr::Assign(assign) = expr else {
-        return None;
-    };
-
+pub fn check_assign(assign: &Assign, ctx: &LintContext) -> Option<Diagnostic> {
     if assign.operator != AssignOperator::Assign {
         return None;
     }
@@ -37,7 +32,7 @@ pub fn check_expr(expr: &Expr, ctx: &LintContext) -> Option<Diagnostic> {
         return None;
     }
 
-    let Expr::Binary(binary) = assign.value.as_ref() else {
+    let Expr::Binary(binary) = &assign.value else {
         return None;
     };
 
@@ -83,7 +78,6 @@ fn is_pure_lvalue(expr: &Expr) -> bool {
         Expr::Ident(_) => true,
         Expr::Member(m) => is_pure(&m.object),
         Expr::Index(i) => is_pure(&i.object) && is_pure(&i.index),
-        Expr::Paren(p) => is_pure_lvalue(&p.inner),
         _ => false,
     }
 }
@@ -177,8 +171,6 @@ mod tests {
             ("obj.a.b = obj.a.b * 2;", "obj.a.b *= 2;"),
             ("arr[i] = arr[i] + 1;", "arr[i]++;"),
             ("arr[0] = arr[0] + 3;", "arr[0] += 3;"),
-            // Monkey C doesn't allow an assignment as a value, so `++` changes nothing here.
-            ("foo(x = x + 1);", "foo(x++);"),
         ] {
             let src = format!("function f() {{ {stmt} }}");
             let fixed = format!("function f() {{ {expected} }}");
@@ -225,9 +217,8 @@ mod tests {
             "y = x + 1;",
             "obj.x = obj2.x + 1;",
             "obj.x = obj.y + 1;",
-            // Rewriting would evaluate the call or `++` in the target once instead of twice.
+            // Rewriting would evaluate the call in the target once instead of twice.
             "arr[next()] = arr[next()] + 1;",
-            "arr[i++] = arr[i++] + 1;",
             "getObj().x = getObj().x + 1;",
             // Only the left operand counts, keeping the rule purely syntactic.
             "x = 1 + x;",

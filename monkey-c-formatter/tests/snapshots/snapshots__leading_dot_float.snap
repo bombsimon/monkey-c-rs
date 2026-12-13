@@ -1,5 +1,5 @@
 ---
 source: monkey-c-formatter/tests/snapshots.rs
-expression: "format(\"var c = .5l;\")"
+expression: "format(\"var c = .5f;\")"
 ---
-var c = 0.5L;
+var c = 0.5f;

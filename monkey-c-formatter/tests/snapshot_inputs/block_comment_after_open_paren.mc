@@ -7,7 +7,7 @@ function f() {
     if (/* c */ x) {}
     var a = new /* ui */MenuItem("Cancel", null, 1, null);
     var b = new MenuItem(/* c */ 1);
-    var c = new /* c */ Foo;
+    var c = new /* c */ Foo();
     var d = new /* c */ Foo([1, 2]);
     var e = new MenuItem /* c */ (1);
     var f = new MenuItem /* c */ ();

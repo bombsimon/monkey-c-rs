@@ -35,15 +35,17 @@ using Toybox.WatchUi;
 import Toybox.Lang;
 using Toybox.Graphics;
 
-(:debug, :background)
-static private var mLabel as String or Null;
+class Label {
+    (:debug, :background)
+    static private var mLabel as String or Null;
 
-function width(values as Array<Number | Float>) as Number {
-    return (values.size() * 2);
-}
+    function width(values as Array<Number | Float>) as Number {
+        return (values.size() * 2);
+    }
 
-function title() {
-    return @Rez.Strings.Title;
+    function title() {
+        return @Rez.Strings.Title;
+    }
 }
 
 // After
@@ -52,15 +54,17 @@ using Toybox.WatchUi;
 
 import Toybox.Lang;
 
-(:debug :background)
-private static var mLabel as String?;
+class Label {
+    (:debug :background)
+    private static var mLabel as String?;
 
-function width(values as Array<Number or Float>) as Number {
-    return values.size() * 2;
-}
+    function width(values as Array<Number or Float>) as Number {
+        return values.size() * 2;
+    }
 
-function title() {
-    return Rez.Strings.Title;
+    function title() {
+        return Rez.Strings.Title;
+    }
 }
 ```
 
@@ -73,7 +77,7 @@ function title() {
 | [`modifier-order`][modifier-order]             | `"visibility-first"` | `static private` to `private static`              |
 | [`parens`][parens]                             | `"normalize"`        | `return (a + b);` to `return a + b;`              |
 | [`sort-imports`][sort-imports]                 | `true`               | Imports sorted into groups                        |
-| [`[format.numbers]`][numbers]                  | See settings         | `0Xff` to `0xFF`, `.5` to `0.5`, `1E+05` to `1e5` |
+| [`[format.numbers]`][numbers]                  | See settings         | `0xff` to `0xFF`, `.5` to `0.5`, `1E+05` to `1e5` |
 
 A rewrite is skipped wherever it would read differently, or where a comment
 inside the code it changes could end up next to the wrong part. To keep one spot
@@ -94,8 +98,9 @@ outermost construct, and anything still too long is broken the same way.
 
 The formatter uses the same magic trailing comma as [ruff] to determine
 if multiple items should be wrapped over multiple lines even when they would
-fit on a single line. The rule applies to arrays, dictionaries, function
-declaration parameters, and function / method call arguments.
+fit on a single line. The rule applies to arrays, dictionaries and dictionary
+types. Parameters and call arguments don't take one, since `monkeyc` rejects a
+trailing comma there.
 
 The formatter never adds a trailing comma itself.
 
@@ -123,26 +128,6 @@ var values = [
     1,
     2,
 ];
-```
-
-The same goes for parameters and call arguments:
-
-```monkey-c
-// Before
-function f(first, second,) {
-    call(first, second,);
-}
-
-// After
-function f(
-    first,
-    second,
-) {
-    call(
-        first,
-        second,
-    );
-}
 ```
 
 ## Column alignment

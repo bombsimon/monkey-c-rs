@@ -21,7 +21,9 @@ public module M {
             }
         }
 
-        private enum {}
+        private enum {
+            Q
+        }
     }
 }
 

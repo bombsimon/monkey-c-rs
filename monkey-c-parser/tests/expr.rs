@@ -1,6 +1,6 @@
 use monkey_c_parser::ast::{
-    AssignOperator, Ast, BinaryOperator, DoubleLit, Expr, ExprStmt, FloatLit, FunctionDecl,
-    LiteralValue, Stmt, UnaryOperator,
+    AssignOperator, Assignment, AssignmentStmt, Ast, BinaryOperator, DoubleLit, Expr, FloatLit,
+    FunctionDecl, IncrementOperator, LiteralValue, Stmt, UnaryOperator,
 };
 use monkey_c_parser::parser::Parser;
 
@@ -45,7 +45,7 @@ fn test_literals() {
                 digits: "1.5".into(),
                 has_dot: true,
                 leading_dot: false,
-                suffix: None,
+                has_suffix: false,
                 exponent: None,
             }),
         ),
@@ -56,7 +56,6 @@ fn test_literals() {
                 has_dot: true,
                 leading_dot: false,
                 exponent: None,
-                suffix: 'd',
             }),
         ),
         ("true", LiteralValue::Boolean(true)),
@@ -156,22 +155,38 @@ fn test_resource_ref() {
 }
 
 #[test]
-fn test_postfix_unary_operators() {
-    for (src, expected) in [
-        ("x++;", UnaryOperator::PostInc),
-        ("x--;", UnaryOperator::PostDec),
-        ("++x;", UnaryOperator::PreInc),
-        ("--x;", UnaryOperator::PreDec),
+fn test_increment_statements() {
+    for (src, expected, prefix) in [
+        ("x++;", IncrementOperator::Increment, false),
+        ("x--;", IncrementOperator::Decrement, false),
+        ("++x;", IncrementOperator::Increment, true),
+        ("--x;", IncrementOperator::Decrement, true),
     ] {
         let f = parse_function(&format!("function f() {{ {src} }}"));
-        let Stmt::Expr(ExprStmt {
-            expr: Expr::Unary(u),
+        let Stmt::Assignment(AssignmentStmt {
+            assignment: Assignment::Increment(increment),
             ..
         }) = &f.body.as_ref().unwrap().stmts[0]
         else {
-            panic!("expected unary statement for `{src}`");
+            panic!("expected increment statement for `{src}`");
         };
-        assert_eq!(u.operator, expected, "unary op in `{src}`");
+        assert_eq!(increment.operator, expected, "operator in `{src}`");
+        assert_eq!(increment.prefix, prefix, "prefix in `{src}`");
+    }
+}
+
+#[test]
+fn test_assignment_is_not_an_expression() {
+    for src in [
+        "function f() { if (x = 1) {} }",
+        "function f() { g(x = 1); }",
+        "function f() { x = y = 1; }",
+        "function f() { var y = x++; }",
+    ] {
+        assert!(
+            Parser::new(src).parse().is_err(),
+            "`{src}` should not parse"
+        );
     }
 }
 
@@ -189,8 +204,8 @@ fn test_assignment_operators() {
         ("x ^= 1;", AssignOperator::BitXorAssign),
     ] {
         let f = parse_function(&format!("function f() {{ {src} }}"));
-        let Stmt::Expr(ExprStmt {
-            expr: Expr::Assign(a),
+        let Stmt::Assignment(AssignmentStmt {
+            assignment: Assignment::Assign(a),
             ..
         }) = &f.body.as_ref().unwrap().stmts[0]
         else {
@@ -303,21 +318,10 @@ fn test_new_expressions() {
 }
 
 #[test]
-fn test_new_expression_without_parens() {
-    // `new Foo` (no argument list) is equivalent to `new Foo()`.
-    let Expr::New(e) = parse_expr("new MyModule.Foo") else {
-        panic!("expected New");
-    };
-    assert_eq!(e.class, "MyModule.Foo");
-    assert!(e.args_open.is_none());
-    assert!(e.args.is_empty());
-}
-
-#[test]
 fn test_new_expression_class_span() {
     for source in [
         "new /* c */ MyModule.Foo /* d */ (1)",
-        "new /* c */ MyModule.Foo",
+        "new /* c */ MyModule.Foo()",
     ] {
         let Expr::New(e) = parse_expr(source) else {
             panic!("expected New");
@@ -561,13 +565,13 @@ fn test_ternary_no_whitespace() {
 fn test_separator_positions() {
     // Offsets are relative to the `return ` wrapper added by `parse_expr`.
     let offset = "function f() { return ".len();
-    let source = "foo(a , b,)";
-    let Expr::Call(call) = parse_expr(source) else {
-        panic!("expected Call");
+    let source = "[a , b,]";
+    let Expr::Array(array) = parse_expr(source) else {
+        panic!("expected Array");
     };
-    assert_eq!(call.args.len(), 2);
-    assert_eq!(call.args.commas, vec![offset + 6, offset + 9]);
-    assert!(call.args.has_trailing_comma());
+    assert_eq!(array.entries.len(), 2);
+    assert_eq!(array.entries.commas, vec![offset + 3, offset + 6]);
+    assert!(array.entries.has_trailing_comma());
 
     let Expr::Dict(dict) = parse_expr("{1 => 2, 3 => 4}") else {
         panic!("expected Dict");
@@ -586,8 +590,8 @@ fn test_separator_positions() {
 #[test]
 fn test_expression_statement_positions() {
     let f = parse_function("function f() { x += 1 ; }");
-    let Stmt::Expr(ExprStmt {
-        expr: Expr::Assign(assign),
+    let Stmt::Assignment(AssignmentStmt {
+        assignment: Assignment::Assign(assign),
         semi_pos,
         span,
     }) = &f.body.as_ref().unwrap().stmts[0]

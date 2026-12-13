@@ -121,16 +121,9 @@ impl Printer<'_> {
             inner.push(self.drain_leading_doc(entry.span.start));
             inner.push(Doc::text(format!(":{}", entry.name)));
 
-            if !entry.args.is_empty() {
+            if let Some(argument) = &entry.argument {
                 inner.push(Doc::text("("));
-                for (j, arg) in entry.args.iter().enumerate() {
-                    if j > 0 {
-                        inner.push(Doc::text(", "));
-                    }
-
-                    inner.push(self.expr_with_leading(arg));
-                }
-
+                inner.push(self.expr_with_leading(argument));
                 inner.push(Doc::text(")"));
             }
 
@@ -218,12 +211,9 @@ impl Printer<'_> {
                     .unwrap_or(container.end)
             };
 
-            // An annotation applies to the declaration after it, so that one stays where it is
-            // and the imports after it are a run of their own.
             let previous = idx.checked_sub(1).map(|previous| &decls[previous]);
-            let annotated = matches!(previous, Some(Ast::Annotation(..)));
 
-            let run = if self.sort_imports && idx >= import_run_end && !annotated {
+            let run = if self.sort_imports && idx >= import_run_end {
                 let run = self.import_run(&decls[idx..]);
                 import_run_end = idx + run.len();
 

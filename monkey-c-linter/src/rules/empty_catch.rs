@@ -60,7 +60,7 @@ mod tests {
     #[test]
     fn flags_each_empty_catch_of_a_try() {
         let src = "function f() {
-    try { load(); } catch (e instanceof A) { } catch (e) { log(e); } catch (e) {}
+    try { load(); } catch (e instanceof A) { } catch (e instanceof B) { log(e); } catch (e) {}
 }
 ";
 

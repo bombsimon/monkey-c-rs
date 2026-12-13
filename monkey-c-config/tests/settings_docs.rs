@@ -47,12 +47,9 @@ fn every_setting_is_documented_at_its_default() {
         numbers,
     } = &format;
     let NumbersConfig {
-        hex_prefix_case,
         hex_digit_case,
         exponent_case,
         exponent_padding,
-        float_suffix_case,
-        double_suffix_case,
         long_suffix_case,
         leading_zero,
         trailing_zeros,
@@ -82,9 +79,8 @@ fn every_setting_is_documented_at_its_default() {
     assert!(union_style.is_some() && nullable.is_some() && annotation_separator.is_some());
     assert!(resource_ref.is_some() && modifier_order.is_some() && parens.is_some());
     assert!(sort_imports.is_some());
-    assert!(hex_prefix_case.is_some() && hex_digit_case.is_some() && exponent_case.is_some());
-    assert!(exponent_padding.is_some() && float_suffix_case.is_some());
-    assert!(double_suffix_case.is_some() && long_suffix_case.is_some());
+    assert!(hex_digit_case.is_some() && exponent_case.is_some());
+    assert!(exponent_padding.is_some() && long_suffix_case.is_some());
     assert!(leading_zero.is_some() && trailing_zeros.is_some());
     assert!(enable.is_some() && extend_enable.is_some() && disable.is_some());
     assert!(unsafe_fixes.is_some() && respect_gitignore.is_some());

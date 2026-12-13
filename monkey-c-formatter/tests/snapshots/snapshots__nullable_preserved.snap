@@ -4,8 +4,7 @@ expression: "format_with(NULLABLES.trim(), |formatter|\nformatter.with_nullable(
 ---
 typedef A as Number or Null;
 typedef B as Null or Number;
-typedef C as Number or Toybox.Lang.Null;
-typedef D as Number? or Null;
+typedef C as Number or Null;
 typedef E as Dictionary<String, Number> or Null;
 typedef F as Array<Number or Null>;
 typedef G as {:flag as Boolean} or Null;
@@ -14,8 +13,6 @@ typedef I as Method(x as Number) or Null;
 typedef J as (Method() as Boolean) or Null;
 typedef K as Null or Method() as Boolean;
 typedef L as String or Number or Null;
-typedef M as Number? or String;
-typedef N as Number? or Null;
 typedef O as Null;
 typedef P as Number or /* why */ Null;
 typedef Q as (Method() as Boolean)?;

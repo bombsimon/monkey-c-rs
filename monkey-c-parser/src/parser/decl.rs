@@ -92,18 +92,20 @@ impl Parser<'_> {
                 self.expect(token::Type::Colon)?;
                 let name = self.parse_symbol_name()?;
 
-                let args = if self.current_token == token::Type::LParen {
+                // monkeyc takes a single literal, like `:typecheck(false)`.
+                let argument = if self.current_token == token::Type::LParen {
                     self.advance();
-                    let args = self.parse_call_args(token::Type::RParen)?;
+                    let argument = self.parse_expression()?;
                     self.expect(token::Type::RParen)?;
-                    args.items.into_iter().map(|a| a.value).collect()
+
+                    Some(argument)
                 } else {
-                    Vec::new()
+                    None
                 };
 
                 entries.push(AnnotationEntry {
                     name,
-                    args,
+                    argument,
                     preceding_comma_pos,
                     span: Span {
                         start: entry_start,
@@ -371,7 +373,6 @@ impl Parser<'_> {
                 name,
                 type_,
                 as_kw_start,
-                initializer: None,
             })
         })?;
 

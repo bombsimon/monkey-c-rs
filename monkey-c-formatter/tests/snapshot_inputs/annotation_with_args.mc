@@ -4,7 +4,7 @@ class C {}
 (:test)
 function bare() {}
 
-(:foo(1, 2), :bar(:sym))
+(:foo(1), :bar)
 class D {}
 
 (:debug(true))

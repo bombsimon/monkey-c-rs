@@ -80,9 +80,6 @@ mod tests {
             "if (foo()) { x(); } else if (foo()) { y(); }",
             "if (a && foo()) { x(); } else if (a && foo()) { y(); }",
             "if (new Foo()) { x(); } else if (new Foo()) { y(); }",
-            "if (i++ > 0) { x(); } else if (i++ > 0) { y(); }",
-            "if (--i > 0) { x(); } else if (--i > 0) { y(); }",
-            "if ((i = next) > 0) { x(); } else if ((i = next) > 0) { y(); }",
             // A call between them can change what the repeated condition reads.
             "if (a) { x(); } else if (reset()) { y(); } else if (a) { z(); }",
             // Separate `if`s aren't a chain, since the first can fall through to the second.

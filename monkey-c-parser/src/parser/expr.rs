@@ -1,8 +1,8 @@
 use crate::ast::{
-    ArrayEntry, ArrayExpr, AssignExpr, AssignOperator, BinaryExpr, BinaryOperator, CallArg,
-    CallExpr, DictEntry, DictExpr, Expr, IdentExpr, IndexExpr, LitExpr, LiteralValue, MemberExpr,
-    NewArrayExpr, NewExpr, ParenExpr, Separated, Span, TernaryExpr, Type, TypeCastExpr, TypeKind,
-    UnaryExpr, UnaryOperator,
+    ArrayEntry, ArrayExpr, BinaryExpr, BinaryOperator, CallArg, CallExpr, DictEntry, DictExpr,
+    Expr, IdentExpr, IndexExpr, LitExpr, LiteralValue, MemberExpr, NewArrayExpr, NewExpr,
+    ParenExpr, Separated, Span, TernaryExpr, Type, TypeCastExpr, TypeKind, UnaryExpr,
+    UnaryOperator,
 };
 use crate::parser::{Parser, ParserError};
 use crate::token;
@@ -11,24 +11,7 @@ const MAX_EXPRESSION_DEPTH: usize = 1000;
 
 impl Parser<'_> {
     pub(crate) fn parse_expression(&mut self) -> Result<Expr, ParserError> {
-        let expr = self.parse_ternary()?;
-        let Some(operator) = assign_operator(&self.current_token) else {
-            return Ok(expr);
-        };
-
-        let op_pos = self.advance().start;
-        let value = self.parse_expression()?;
-
-        Ok(Expr::Assign(AssignExpr {
-            span: Span {
-                start: expr.span().start,
-                end: value.span().end,
-            },
-            target: Box::new(expr),
-            operator,
-            op_pos,
-            value: Box::new(value),
-        }))
+        self.parse_ternary()
     }
 
     /// Parse a ternary `cond ? then : else`. Right-associative: the `else` branch is itself a
@@ -135,7 +118,7 @@ impl Parser<'_> {
         result
     }
 
-    fn parse_postfix(&mut self) -> Result<Expr, ParserError> {
+    pub(crate) fn parse_postfix(&mut self) -> Result<Expr, ParserError> {
         let start = self.current_token_start;
         let mut expr = self.parse_primary()?;
 
@@ -188,20 +171,6 @@ impl Parser<'_> {
                             start,
                             end: self.prev_token_end,
                         },
-                    })
-                }
-                token::Type::PlusPlus | token::Type::MinusMinus => {
-                    let operator = if self.current_token == token::Type::PlusPlus {
-                        UnaryOperator::PostInc
-                    } else {
-                        UnaryOperator::PostDec
-                    };
-                    let end = self.advance().end;
-
-                    Expr::Unary(UnaryExpr {
-                        operator,
-                        operand: Box::new(expr),
-                        span: Span { start, end },
                     })
                 }
                 _ => return Ok(expr),
@@ -339,21 +308,7 @@ impl Parser<'_> {
             );
         }
 
-        // `new Foo` without a trailing `(...)` is equivalent to `new Foo()`.
-        if self.current_token != token::Type::LParen {
-            return Ok(Expr::New(NewExpr {
-                class,
-                class_span,
-                args: Separated::default(),
-                args_open: None,
-                span: Span {
-                    start,
-                    end: self.prev_token_end,
-                },
-            }));
-        }
-
-        let args_open = self.advance().start;
+        let args_open = self.expect(token::Type::LParen)?.start;
         let args = self.parse_call_args(token::Type::RParen)?;
         let end = self.expect(token::Type::RParen)?.end;
 
@@ -361,7 +316,7 @@ impl Parser<'_> {
             class,
             class_span,
             args,
-            args_open: Some(args_open),
+            args_open,
             span: Span { start, end },
         }))
     }
@@ -498,28 +453,7 @@ fn prefix_operator(token: &token::Type) -> Option<UnaryOperator> {
         token::Type::Minus => UnaryOperator::Neg,
         token::Type::Bang => UnaryOperator::Not,
         token::Type::Tilde => UnaryOperator::BitNot,
-        token::Type::PlusPlus => UnaryOperator::PreInc,
-        token::Type::MinusMinus => UnaryOperator::PreDec,
         token::Type::At => UnaryOperator::ResourceRef,
-        _ => return None,
-    };
-
-    Some(operator)
-}
-
-fn assign_operator(token: &token::Type) -> Option<AssignOperator> {
-    let operator = match token {
-        token::Type::Assign => AssignOperator::Assign,
-        token::Type::AddAssign => AssignOperator::AddAssign,
-        token::Type::SubAssign => AssignOperator::SubAssign,
-        token::Type::MulAssign => AssignOperator::MulAssign,
-        token::Type::DivAssign => AssignOperator::DivAssign,
-        token::Type::ModAssign => AssignOperator::ModAssign,
-        token::Type::BitAndAssign => AssignOperator::BitAndAssign,
-        token::Type::BitOrAssign => AssignOperator::BitOrAssign,
-        token::Type::BitXorAssign => AssignOperator::BitXorAssign,
-        token::Type::LeftShiftAssign => AssignOperator::LeftShiftAssign,
-        token::Type::RightShiftAssign => AssignOperator::RightShiftAssign,
         _ => return None,
     };
 

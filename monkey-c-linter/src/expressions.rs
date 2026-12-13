@@ -24,7 +24,6 @@ pub fn binary_precedence(operator: &BinaryOperator) -> u8 {
 /// for an expression without one, like a call or a literal, which never needs parentheses.
 pub fn precedence(expr: &Expr) -> Option<u8> {
     match expr {
-        Expr::Assign(_) => Some(0),
         Expr::Ternary(_) => Some(1),
         Expr::Binary(binary) => Some(binary_precedence(&binary.operator)),
         Expr::Unary(_) => Some(PREFIX_PRECEDENCE),
@@ -54,19 +53,22 @@ pub fn negated(expr: &Expr, text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use monkey_c_parser::ast::{BinaryOperator, Expr, Stmt};
+    use monkey_c_parser::ast::{BinaryOperator, Expr, ReturnStmt, Stmt};
 
     use super::{PREFIX_PRECEDENCE, binary_precedence, binds_looser_than, bool_literal, negated};
     use crate::test_support::with_first_stmt;
 
-    /// `check` applied to `source`, parsed as the only statement of a function.
+    /// `check` applied to `source`, parsed as the value a function returns.
     fn with_expr<T>(source: &str, check: impl Fn(&Expr) -> T) -> T {
-        with_first_stmt(&format!("{source};"), |stmt| {
-            let Stmt::Expr(statement) = stmt else {
-                panic!("an expression statement");
+        with_first_stmt(&format!("return {source};"), |stmt| {
+            let Stmt::Return(ReturnStmt {
+                value: Some(value), ..
+            }) = stmt
+            else {
+                panic!("a return statement");
             };
 
-            check(&statement.expr)
+            check(value)
         })
     }
 
@@ -95,7 +97,7 @@ mod tests {
     fn binds_looser_than_follows_operator_precedence() {
         let and = binary_precedence(&BinaryOperator::And);
 
-        for source in ["a || b", "a ? b : c", "a = b"] {
+        for source in ["a || b", "a ? b : c"] {
             assert!(
                 with_expr(source, |expr| binds_looser_than(expr, and)),
                 "{source}"

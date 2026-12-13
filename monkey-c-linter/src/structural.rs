@@ -1,7 +1,8 @@
 //! Comparing code by what it says rather than where it is, for rules that look for repeated code
 //! like a duplicated condition, `case` label or branch.
 use monkey_c_parser::ast::{
-    Binding, CallArg, CaseLabel, ElseBranch, Expr, ForInit, IfStmt, Stmt, Type, TypeKind, VarDecl,
+    Assignment, Binding, CallArg, CaseLabel, ElseBranch, Expr, ForInit, IfStmt, Stmt, Type,
+    TypeKind, VarDecl,
 };
 
 /// Structural equality of two expressions, ignoring source spans (and other position-only fields).
@@ -19,9 +20,6 @@ pub fn expr_eq(a: &Expr, b: &Expr) -> bool {
             expr_eq(&x.condition, &y.condition)
                 && expr_eq(&x.then_expr, &y.then_expr)
                 && expr_eq(&x.else_expr, &y.else_expr)
-        }
-        (Expr::Assign(x), Expr::Assign(y)) => {
-            x.operator == y.operator && expr_eq(&x.target, &y.target) && expr_eq(&x.value, &y.value)
         }
         (Expr::Call(x), Expr::Call(y)) => {
             expr_eq(&x.callee, &y.callee) && args_eq(&x.args, &y.args)
@@ -66,7 +64,6 @@ pub fn expr_eq(a: &Expr, b: &Expr) -> bool {
             Expr::Binary(_)
             | Expr::Unary(_)
             | Expr::Ternary(_)
-            | Expr::Assign(_)
             | Expr::Call(_)
             | Expr::Member(_)
             | Expr::Index(_)
@@ -111,13 +108,17 @@ fn stmt_eq(a: &Stmt, b: &Stmt) -> bool {
             let init_eq = match (&p.init, &q.init) {
                 (None, None) => true,
                 (Some(ForInit::Var(v)), Some(ForInit::Var(w))) => var_decl_eq(v, w),
-                (Some(ForInit::Expr(v)), Some(ForInit::Expr(w))) => exprs_eq(v, w),
-                (Some(ForInit::Var(_) | ForInit::Expr(_)) | None, _) => false,
+                (Some(ForInit::Assignments(v)), Some(ForInit::Assignments(w))) => {
+                    assignments_eq(v, w)
+                }
+                (Some(ForInit::Var(_) | ForInit::Assignments(_)) | None, _) => false,
             };
 
             init_eq
                 && option_eq(p.condition.as_ref(), q.condition.as_ref(), expr_eq)
-                && option_eq(p.update.as_ref(), q.update.as_ref(), |v, w| exprs_eq(v, w))
+                && option_eq(p.update.as_ref(), q.update.as_ref(), |v, w| {
+                    assignments_eq(v, w)
+                })
                 && stmts_eq(&x.body.stmts, &y.body.stmts)
         }
         (Stmt::Return(x), Stmt::Return(y)) => {
@@ -145,6 +146,7 @@ fn stmt_eq(a: &Stmt, b: &Stmt) -> bool {
         }
         (Stmt::Throw(x), Stmt::Throw(y)) => expr_eq(&x.value, &y.value),
         (Stmt::Var(x), Stmt::Var(y)) => var_decl_eq(x, y),
+        (Stmt::Assignment(x), Stmt::Assignment(y)) => assignment_eq(&x.assignment, &y.assignment),
         (Stmt::Expr(x), Stmt::Expr(y)) => expr_eq(&x.expr, &y.expr),
         (
             Stmt::Break(_)
@@ -159,6 +161,7 @@ fn stmt_eq(a: &Stmt, b: &Stmt) -> bool {
             | Stmt::Try(_)
             | Stmt::Throw(_)
             | Stmt::Var(_)
+            | Stmt::Assignment(_)
             | Stmt::Expr(_),
             _,
         ) => false,
@@ -203,8 +206,20 @@ fn binding_eq(a: &Binding, b: &Binding) -> bool {
         && option_eq(a.initializer.as_deref(), b.initializer.as_deref(), expr_eq)
 }
 
-fn exprs_eq(a: &[Expr], b: &[Expr]) -> bool {
-    a.len() == b.len() && a.iter().zip(b).all(|(x, y)| expr_eq(x, y))
+fn assignments_eq(a: &[Assignment], b: &[Assignment]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).all(|(x, y)| assignment_eq(x, y))
+}
+
+fn assignment_eq(a: &Assignment, b: &Assignment) -> bool {
+    match (a, b) {
+        (Assignment::Assign(x), Assignment::Assign(y)) => {
+            x.operator == y.operator && expr_eq(&x.target, &y.target) && expr_eq(&x.value, &y.value)
+        }
+        (Assignment::Increment(x), Assignment::Increment(y)) => {
+            x.operator == y.operator && x.prefix == y.prefix && expr_eq(&x.target, &y.target)
+        }
+        (Assignment::Assign(_) | Assignment::Increment(_), _) => false,
+    }
 }
 
 fn option_eq<T: ?Sized>(a: Option<&T>, b: Option<&T>, eq: impl Fn(&T, &T) -> bool) -> bool {
@@ -283,9 +298,8 @@ pub fn strip_parens(expr: &Expr) -> &Expr {
     expr
 }
 
-/// Whether evaluating `expr` twice gives the same value without changing anything, so no call,
-/// `new`, assignment or `++` / `--`. Array and dictionary literals build a new object each time, so
-/// they're not pure either.
+/// Whether evaluating `expr` twice gives the same value without changing anything, so no call or
+/// `new`. Array and dictionary literals build a new object each time, so they're not pure either.
 pub fn is_pure(expr: &Expr) -> bool {
     match expr {
         Expr::Ident(_) | Expr::Lit(_) | Expr::Me(_) | Expr::Self_(_) | Expr::Bling(_) => true,
@@ -293,15 +307,10 @@ pub fn is_pure(expr: &Expr) -> bool {
         Expr::Index(i) => is_pure(&i.object) && is_pure(&i.index),
         Expr::Paren(p) => is_pure(&p.inner),
         Expr::Binary(b) => is_pure(&b.left) && is_pure(&b.right),
-        Expr::Unary(u) => !u.operator.is_increment_or_decrement() && is_pure(&u.operand),
+        Expr::Unary(u) => is_pure(&u.operand),
         Expr::Ternary(t) => is_pure(&t.condition) && is_pure(&t.then_expr) && is_pure(&t.else_expr),
         Expr::TypeCast(t) => is_pure(&t.expr),
-        Expr::Call(_)
-        | Expr::New(_)
-        | Expr::NewArray(_)
-        | Expr::Assign(_)
-        | Expr::Array(_)
-        | Expr::Dict(_) => false,
+        Expr::Call(_) | Expr::New(_) | Expr::NewArray(_) | Expr::Array(_) | Expr::Dict(_) => false,
     }
 }
 

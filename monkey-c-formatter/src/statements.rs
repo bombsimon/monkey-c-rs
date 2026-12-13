@@ -436,7 +436,9 @@ impl Printer<'_> {
                         self.drain_leading_doc(v.span.start),
                         self.var_decl_to_doc(v),
                     ]),
-                    Some(ForInit::Expr(exprs)) => self.expr_list_to_doc(exprs),
+                    Some(ForInit::Assignments(assignments)) => {
+                        self.assignment_list_to_doc(assignments)
+                    }
                 };
 
                 // Built in source order, so each `;` takes the comments written before it.
@@ -458,7 +460,7 @@ impl Printer<'_> {
 
                 if let Some(update) = &s.header.inner.update {
                     parts.push(Doc::text(" "));
-                    parts.push(self.expr_list_to_doc(update));
+                    parts.push(self.assignment_list_to_doc(update));
                 }
 
                 parts.push(self.drain_before_close_doc(s.header.close));
@@ -479,6 +481,12 @@ impl Printer<'_> {
             Stmt::Switch(s) => self.switch_stmt_to_doc(s),
             Stmt::Try(s) => self.try_stmt_to_doc(s),
             Stmt::Var(var_stmt) => self.var_stmt_to_doc(var_stmt),
+            Stmt::Assignment(s) => {
+                let mut parts = vec![self.assignment_to_doc(&s.assignment)];
+                self.push_before_semi(&mut parts, s.semi_pos);
+
+                Doc::Concat(parts)
+            }
             Stmt::Expr(s) => {
                 let mut parts = vec![self.expr_inner_to_doc(&s.expr)];
                 self.push_before_semi(&mut parts, s.semi_pos);

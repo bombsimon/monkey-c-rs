@@ -229,17 +229,17 @@ fn test_function_signature() {
 
 #[test]
 fn test_modifiers_on_every_declaration() {
-    let nodes = document_nodes(
-        "static hidden class A {} static hidden function f() {} static hidden enum { X } \
-         static hidden module M {} static hidden var x; static hidden const Y = 1;",
-    );
+    let nodes = first_class(
+        "class C { static hidden class A {} static hidden function f() {} \
+         static hidden enum { X } static hidden var x; static hidden const Y = 1; }",
+    )
+    .body;
 
     for node in &nodes {
         let modifiers = match node {
             Ast::Class(c) => &c.modifiers,
             Ast::Function(f) => &f.modifiers,
             Ast::Enum(e) => &e.modifiers,
-            Ast::Module(m) => &m.modifiers,
             Ast::Variable(v) => &v.modifiers,
             Ast::Const(c) => &c.modifiers,
             other => panic!("unexpected node {other:?}"),
@@ -249,7 +249,7 @@ fn test_modifiers_on_every_declaration() {
         assert!(modifiers.is_static());
     }
 
-    assert_eq!(nodes.len(), 6);
+    assert_eq!(nodes.len(), 5);
     assert!(class_var("class C { var x; }").modifiers.is_empty());
 }
 
@@ -683,10 +683,6 @@ fn test_extra_semicolons_are_dropped() {
     // Extra semicolons at the top level between declarations.
     let nodes = document_nodes("var x = 1;;;; var y = 2;");
     assert_eq!(nodes.len(), 2);
-
-    // Leading semicolons in a block.
-    let f = first_function("function f() { ;;; var x = 1; }");
-    assert_eq!(fn_body(&f).stmts.len(), 1);
 }
 
 #[test]
@@ -822,6 +818,24 @@ fn test_cast_union_type() {
         "expected bitwise OR binary expr, got {:?}",
         init
     );
+
+    // A union can't take a `?`, so a nullable cast ends there and `or` or `|` applies to it.
+    for src in [
+        "function f() { var x = a as Boolean? or b; }",
+        "function f() { var x = a as Number? | b; }",
+    ] {
+        let f = first_function(src);
+        let Stmt::Var(v) = &fn_body(&f).stmts[0] else {
+            panic!("expected var in `{src}`");
+        };
+
+        let init = v.bindings[0].initializer.as_ref().unwrap();
+        assert!(
+            matches!(init.as_ref(), Expr::Binary(_)),
+            "expected binary expr in `{src}`, got {:?}",
+            init
+        );
+    }
 }
 
 #[test]
@@ -854,11 +868,11 @@ fn test_for_loop_multi_init() {
             panic!("expected for in `{src}`");
         };
 
-        let Some(ForInit::Expr(exprs)) = &s.header.inner.init else {
-            panic!("expected ForInit::Expr in `{src}`");
+        let Some(ForInit::Assignments(assignments)) = &s.header.inner.init else {
+            panic!("expected ForInit::Assignments in `{src}`");
         };
         assert!(
-            exprs.len() > 1,
+            assignments.len() > 1,
             "expected multiple init expressions in `{src}`"
         );
     }
