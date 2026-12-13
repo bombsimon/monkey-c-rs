@@ -21,10 +21,14 @@ find and fix it before turning strict mode on.
 
 ## What it leaves alone
 
-- Functions in a class that `extends` another. Strict mode takes the types of
-  an override like `onUpdate(dc)` from the parent, and the rule can't tell an
-  override from a new function, since the parent may be in another file or the
-  SDK.
+- Functions in a class that `extends` another, other than `initialize`. Strict
+  mode takes the types of an override like `onUpdate(dc)` from the parent, and
+  the rule can't tell an override from a new function, since the parent may be
+  in another file or the SDK.
+- Methods of `Lang.Object`, such as `equals` and `toString`, in any class,
+  since every class extends it.
+- A function, class or member under `(:typecheck(false))`, which strict mode
+  skips too.
 - Local variables, which can't be typed.
 - Constants, whose type comes from their value.
 

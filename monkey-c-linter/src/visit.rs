@@ -68,6 +68,7 @@ impl<'a> LintContext<'a> {
 
 /// Called once with the file's top-level declarations, for rules about the whole file.
 fn dispatch_document(nodes: &[Ast], ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
+    diags.extend(rules::missing_type_annotation::check_document(nodes, ctx));
     diags.extend(rules::one_class_per_file::check_document(nodes, ctx));
     diags.extend(rules::unused_using::check_document(nodes, ctx));
 }
@@ -84,9 +85,6 @@ fn dispatch_class(class: &ClassMembers, ctx: &LintContext, diags: &mut Vec<Diagn
 
 fn dispatch_function(function: &FunctionLocals, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
     diags.extend(rules::complex_function::check_function(function, ctx));
-    diags.extend(rules::missing_type_annotation::check_function(
-        function, ctx,
-    ));
     diags.extend(rules::naming_convention::check_function(function, ctx));
     diags.extend(rules::too_many_arguments::check_function(function, ctx));
     diags.extend(rules::unused_variable::check_function(function, ctx));
@@ -99,7 +97,6 @@ fn dispatch_enum(decl: &EnumDecl, ctx: &LintContext, diags: &mut Vec<Diagnostic>
 /// Called for every `var`, whether a member, a module variable, a local or a `for` loop's.
 fn dispatch_var_decl(decl: &VarDecl, ctx: &LintContext, diags: &mut Vec<Diagnostic>) {
     diags.extend(rules::local_shadows_member::check_var_decl(decl, ctx));
-    diags.extend(rules::missing_type_annotation::check_var_decl(decl, ctx));
     diags.extend(rules::naming_convention::check_var_decl(decl, ctx));
 }
 
