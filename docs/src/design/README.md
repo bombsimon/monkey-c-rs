@@ -32,6 +32,15 @@ alone, including the formatting around it. The linter and formatter stay
 independent that way, and running `rafiki fmt` after `rafiki lint --fix` tidies
 up any layout a fix leaves behind.
 
+## Only code the compiler accepts
+
+`rafiki` supports every Connect IQ SDK version the SDK Manager offers, which as
+of writing is 8.1.0 to 9.3.1. The compiler is the source of truth for what
+Monkey C allows, since there's no complete spec. Code that every one of those
+versions rejects, like `if (x = 1)` or `new Foo` without parentheses, isn't
+parsed. That keeps the formatter and linter free of cases that can never
+compile, and a file that doesn't parse is reported instead of formatted.
+
 ## Same result everywhere
 
 The command line and the language server read the same `rafiki.toml` and share

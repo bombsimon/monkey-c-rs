@@ -109,6 +109,10 @@ a comment or test where it explains a decision.
   Test with `-l 0` to see if something is syntactically and semantically
   valid at all, and with `-l 3` to see if strict typing accepts it
 - `-w` adds warnings like unused locals, which helps compare with our lints
+- We support every SDK version the SDK Manager offers (8.1.0 to 9.3.1 as of
+  writing). Before dropping support for syntax, check that the oldest and the
+  newest SDK both reject it. 8.1.0 can't target `fr965`, so use a device like
+  `venu2` there
 - Something accepted by `monkeyc` may still be rare in practice. Check the SDK
   samples (`<sdk>/samples`) or real projects before treating it as important
 
