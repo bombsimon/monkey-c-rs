@@ -9,7 +9,7 @@ use monkey_c_parser::parser::{ParseOutput, Parser};
 use crate::position::PositionMapper;
 use monkey_c_config::FormatSettings;
 
-const SOURCE: &str = "monkey-c";
+const SOURCE: &str = "rafiki";
 
 /// Parse and lint `text` with `options` and the rules `selected` accepts, returning LSP
 /// diagnostics. A parse
