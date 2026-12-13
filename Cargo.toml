@@ -14,19 +14,19 @@ members = [
 
 [workspace.package]
 edition = "2024"
-version = "0.4.0"
+version = "0.4.1"
 license = "MIT"
 repository = "https://github.com/bombsimon/monkey-c-rs"
 homepage = "https://bombsimon.github.io/monkey-c-rs/"
 
 [workspace.dependencies]
-monkey-c-config = { path = "monkey-c-config", version = "0.4.0" }
-monkey-c-coverage = { path = "monkey-c-coverage", version = "0.4.0" }
-monkey-c-formatter = { path = "monkey-c-formatter", version = "0.4.0" }
-monkey-c-jungle = { path = "monkey-c-jungle", version = "0.4.0" }
-monkey-c-linter = { path = "monkey-c-linter", version = "0.4.0" }
-monkey-c-lsp = { path = "monkey-c-lsp", version = "0.4.0" }
-monkey-c-parser = { path = "monkey-c-parser", version = "0.4.0" }
+monkey-c-config = { path = "monkey-c-config", version = "0.4.1" }
+monkey-c-coverage = { path = "monkey-c-coverage", version = "0.4.1" }
+monkey-c-formatter = { path = "monkey-c-formatter", version = "0.4.1" }
+monkey-c-jungle = { path = "monkey-c-jungle", version = "0.4.1" }
+monkey-c-linter = { path = "monkey-c-linter", version = "0.4.1" }
+monkey-c-lsp = { path = "monkey-c-lsp", version = "0.4.1" }
+monkey-c-parser = { path = "monkey-c-parser", version = "0.4.1" }
 
 ariadne = "0.6"
 clap = { version = "4", features = ["derive"] }
