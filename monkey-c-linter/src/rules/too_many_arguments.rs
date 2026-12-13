@@ -1,4 +1,4 @@
-//! `too-many-arguments` - flag a function declared with more than [`MAX_PARAMETERS`] parameters.
+//! `too-many-arguments` - flag a function declared with more parameters than its limit, 7 by default.
 //!
 //! ```monkeyc
 //! function drawGauge(dc, x, y, radius, width, value, max, color) as Void {}
@@ -6,41 +6,49 @@
 //!
 //! Arguments are only matched by position, so a long list is easy to call in the wrong order.
 //! Only the declaration is reported, not every call to it.
-use monkey_c_parser::ast::Ast;
-
 use crate::Diagnostic;
+use crate::function_locals::FunctionLocals;
 use crate::visit::LintContext;
 
 pub const RULE: &str = "too-many-arguments";
 
-/// The same limit as clippy's `too_many_arguments`.
-pub const MAX_PARAMETERS: usize = 7;
+/// The rule's settings, from `[lint.too-many-arguments]`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Options {
+    pub max_parameters: usize,
+}
 
-pub fn check_ast(ast: &Ast, _ctx: &LintContext) -> Option<Diagnostic> {
-    let Ast::Function(function) = ast else {
-        return None;
-    };
+impl Default for Options {
+    /// The same limit as clippy's `too_many_arguments`.
+    fn default() -> Self {
+        Self { max_parameters: 7 }
+    }
+}
+
+pub fn check_function(function: &FunctionLocals, ctx: &LintContext) -> Option<Diagnostic> {
+    let function = function.decl;
+    let max_parameters = ctx.options.too_many_arguments.max_parameters;
 
     let count = function.parameters.inner.len();
-    if count <= MAX_PARAMETERS {
+    if count <= max_parameters {
         return None;
     }
 
-    Some(Diagnostic {
-        rule: RULE,
-        message: format!(
-            "`{}` has {count} parameters, more than {MAX_PARAMETERS}",
+    Some(Diagnostic::new(
+        RULE,
+        format!(
+            "`{}` has {count} parameters, more than {max_parameters}",
             function.name.node
         ),
-        span: function.name.span,
-        fix: None,
-    })
+        function.name.span,
+    ))
 }
 
 #[cfg(test)]
 mod tests {
-    use super::RULE;
-    use crate::test_support::lint_rules;
+    use super::{Options, RULE};
+    use crate::rules::RuleOptions;
+    use crate::test_support::{lint_rules, lint_rules_with};
 
     #[test]
     fn flags_more_than_seven_parameters() {
@@ -66,6 +74,20 @@ mod tests {
         ] {
             assert_eq!(lint_rules(src, &[RULE]).len(), 1, "{src}");
         }
+    }
+
+    #[test]
+    fn uses_the_configured_limit() {
+        let options = RuleOptions {
+            too_many_arguments: Options { max_parameters: 2 },
+            ..RuleOptions::default()
+        };
+
+        let findings = lint_rules_with("function f(a, b, c) {}", &[RULE], &options);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].message, "`f` has 3 parameters, more than 2");
+
+        assert!(lint_rules_with("function f(a, b) {}", &[RULE], &options).is_empty());
     }
 
     #[test]

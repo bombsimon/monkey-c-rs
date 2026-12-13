@@ -10,67 +10,51 @@
 //! }
 //! ```
 //!
-//! When both branches are the same the condition doesn't matter, which is usually a copy-paste
-//! error where one branch was meant to differ. Branches are compared structurally, so comments and
+//! When both branches are the same the condition doesn't matter. That can be a copy-paste error
+//! where one branch was meant to differ, or branches that are deliberately alike. Branches are compared structurally, so comments and
 //! formatting don't hide a match. `switch` arms are left alone since they're often grouped on
 //! purpose.
-use monkey_c_parser::ast::{BlockStmt, ElseBranch, Expr, IfStmt};
+use monkey_c_parser::ast::{BlockStmt, Expr, IfStmt};
 
 use crate::Diagnostic;
+use crate::if_chain::IfChain;
 use crate::structural::{expr_eq, stmts_eq};
 use crate::visit::LintContext;
 
 pub const RULE: &str = "if-same-then-else";
 
 /// Checks the whole chain at once, so it's only called with the head of an `if` chain.
-pub fn check_if(head: &IfStmt, _ctx: &LintContext) -> Vec<Diagnostic> {
-    let mut branches: Vec<&BlockStmt> = Vec::new();
-    let mut current = head;
-
-    loop {
-        branches.push(&current.then_branch);
-
-        match &current.else_branch {
-            Some(ElseBranch::If(inner)) => current = inner,
-            Some(ElseBranch::Block(block)) => {
-                branches.push(block);
-                break;
-            }
-            None => break,
-        }
-    }
+pub fn check_if_chain(head: &IfStmt, _ctx: &LintContext) -> Vec<Diagnostic> {
+    let branches: Vec<&BlockStmt> = IfChain::new(head).branches().collect();
 
     branches
         .windows(2)
         // Empty branches are usually placeholders, and two of them trivially match.
         .filter(|pair| !pair[1].stmts.is_empty() && stmts_eq(&pair[0].stmts, &pair[1].stmts))
-        .map(|pair| Diagnostic {
-            rule: RULE,
-            message:
-                "this branch has the same body as the one before it - likely a copy-paste error"
-                    .to_string(),
-            span: pair[1].span,
-            fix: None,
+        .map(|pair| {
+            Diagnostic::new(
+                RULE,
+                "this branch has the same body as the one before it",
+                pair[1].span,
+            )
         })
         .collect()
 }
 
-pub fn check_expr(expr: &Expr, _ctx: &LintContext) -> Vec<Diagnostic> {
+pub fn check_expr(expr: &Expr, _ctx: &LintContext) -> Option<Diagnostic> {
     let Expr::Ternary(ternary) = expr else {
-        return Vec::new();
+        return None;
     };
 
     if !expr_eq(&ternary.then_expr, &ternary.else_expr) {
-        return Vec::new();
+        return None;
     }
 
-    vec![Diagnostic {
-        rule: RULE,
-        message: "both branches of this ternary are the same - likely a copy-paste error"
-            .to_string(),
-        span: *expr.span(),
-        fix: None,
-    }]
+    Some(Diagnostic::new(
+        RULE,
+        "both branches of this ternary are the same, so the condition has no effect",
+        *expr.span(),
+    ))
 }
 
 #[cfg(test)]

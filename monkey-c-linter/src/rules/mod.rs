@@ -10,6 +10,7 @@ pub mod empty_if_else;
 pub mod if_same_then_else;
 pub mod ifs_same_cond;
 pub mod invalid_directive;
+pub mod lang_format_arguments;
 pub mod local_shadows_member;
 pub mod missing_type_annotation;
 pub mod naming_convention;
@@ -25,7 +26,15 @@ pub mod too_many_arguments;
 pub mod unreachable_code;
 pub mod unused_ignore;
 pub mod unused_private_function;
+pub mod unused_using;
 pub mod unused_variable;
+
+/// The settings of the rules that take any, each under its rule's name.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct RuleOptions {
+    pub complex_function: complex_function::Options,
+    pub too_many_arguments: too_many_arguments::Options,
+}
 
 /// A lint rule as presented to users, in `--list-rules` and in the rule documentation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -69,7 +78,7 @@ pub const ALL: &[Rule] = &[
     },
     Rule {
         name: complex_function::RULE,
-        summary: "A function with a cyclomatic complexity over 10",
+        summary: "A function with a high cyclomatic complexity",
         fix: FixAvailability::None,
         enabled_by_default: false,
     },
@@ -122,6 +131,12 @@ pub const ALL: &[Rule] = &[
         enabled_by_default: true,
     },
     Rule {
+        name: lang_format_arguments::RULE,
+        summary: "A `Lang.format` call whose placeholders don't match its arguments",
+        fix: FixAvailability::None,
+        enabled_by_default: true,
+    },
+    Rule {
         name: local_shadows_member::RULE,
         summary: "A local with the same name as a member that's never set",
         fix: FixAvailability::None,
@@ -137,7 +152,7 @@ pub const ALL: &[Rule] = &[
         name: naming_convention::RULE,
         summary: "Names that don't follow Garmin's coding conventions",
         fix: FixAvailability::None,
-        enabled_by_default: true,
+        enabled_by_default: false,
     },
     Rule {
         name: needless_bool::RULE,
@@ -155,7 +170,7 @@ pub const ALL: &[Rule] = &[
         name: one_class_per_file::RULE,
         summary: "More than one class in a file",
         fix: FixAvailability::None,
-        enabled_by_default: true,
+        enabled_by_default: false,
     },
     Rule {
         name: redundant_else::RULE,
@@ -209,6 +224,12 @@ pub const ALL: &[Rule] = &[
         name: unused_private_function::RULE,
         summary: "A `private` function that's never used in its class",
         fix: FixAvailability::None,
+        enabled_by_default: true,
+    },
+    Rule {
+        name: unused_using::RULE,
+        summary: "A `using` whose module is never used in the file",
+        fix: FixAvailability::Safe,
         enabled_by_default: true,
     },
     Rule {

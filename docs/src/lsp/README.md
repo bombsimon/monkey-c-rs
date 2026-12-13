@@ -38,8 +38,13 @@ Settings are read when the server starts, so restart it after changing them.
   until the syntax error is fixed. The error shows up as a diagnostic.
 - Each lint finding is a warning tagged with its rule name, like
   `bool-comparison`.
-- When two fixes overlap, fixing the whole file applies the first one. The
-  other is applied the next time you fix the file.
+- Code a finding says does nothing, like unreachable code, an unused variable
+  or an unused `private` function, is marked as unnecessary so editors that
+  support it draw it faded. For a function the warning stays on its name and a
+  separate hint fades the whole function.
+- Fixing the whole file keeps fixing until nothing is left to fix, like
+  `rafiki lint --fix`, so fixes that overlap or that only show up after another
+  fix are applied too.
 
 [garmin-monkeyc.nvim]: https://github.com/bombsimon/garmin-monkeyc.nvim
 [lsp]: https://microsoft.github.io/language-server-protocol/

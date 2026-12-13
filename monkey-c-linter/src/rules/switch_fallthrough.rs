@@ -35,7 +35,7 @@ pub fn check_switch(switch: &SwitchStmt, ctx: &LintContext) -> Vec<Diagnostic> {
 
             // Only whitespace and comments sit between an arm's last statement and the next label.
             // A `rafiki: ignore[switch-fallthrough]` mentions it too, but silences rather than marks.
-            let gap = &ctx.source[last.span().end..next.span.start];
+            let gap = ctx.between(last.span().end, next.span.start);
             if comments::explanations(gap)
                 .into_iter()
                 .any(mentions_fallthrough)
@@ -43,14 +43,12 @@ pub fn check_switch(switch: &SwitchStmt, ctx: &LintContext) -> Vec<Diagnostic> {
                 return None;
             }
 
-            Some(Diagnostic {
-                rule: RULE,
-                message: "this `case` runs on into the next one, end it with `break` or add a \
-                          `// fallthrough` comment if it's on purpose"
-                    .to_string(),
-                span: case.label_span,
-                fix: None,
-            })
+            Some(Diagnostic::new(
+                RULE,
+                "this `case` runs on into the next one, end it with `break` or add a \
+                 `// fallthrough` comment if it's on purpose",
+                case.label_span,
+            ))
         })
         .collect()
 }
@@ -75,13 +73,9 @@ fn mentions_fallthrough(comment: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use monkey_c_parser::parser::Parser;
-
     use super::RULE;
     use crate::rules::unused_ignore;
-    use crate::suppression::ignore_fix;
-    use crate::test_support::lint_rules;
-    use crate::{apply_fixes, lint};
+    use crate::test_support::{lint_rules, silenced};
 
     /// The source text of each finding in `src`.
     fn flagged(src: &str) -> Vec<&str> {
@@ -198,16 +192,9 @@ mod tests {
     }
 }
 ";
-        let output = Parser::new(src).parse().expect("parse");
-        let finding = lint(&output, src)
-            .into_iter()
-            .find(|finding| finding.rule == RULE)
-            .expect("a fallthrough");
-        let fix = ignore_fix(&output, src, &finding).expect("can be ignored");
-        let ignored = apply_fixes(src, [&fix]);
+        let ignored = silenced(src, RULE);
 
         assert!(ignored.contains("case 1: // rafiki: ignore[switch-fallthrough]"));
-        assert!(lint_rules(&ignored, &[RULE, unused_ignore::RULE]).is_empty());
     }
 
     #[test]

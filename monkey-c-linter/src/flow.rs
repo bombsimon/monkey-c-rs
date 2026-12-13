@@ -1,8 +1,8 @@
 //! Whether control can get past a statement, for rules about code that never runs or that runs
 //! on into the next `case`.
-use monkey_c_parser::ast::{
-    CaseLabel, ElseBranch, Expr, IfStmt, LiteralValue, Stmt, SwitchStmt, TryStmt,
-};
+use monkey_c_parser::ast::{CaseLabel, Expr, IfStmt, LiteralValue, Stmt, SwitchStmt, TryStmt};
+
+use crate::if_chain::IfChain;
 
 /// What makes `stmt` never finish, as prose for the message, or `None` when it can finish.
 pub fn never_finishes(stmt: &Stmt) -> Option<&'static str> {
@@ -26,7 +26,7 @@ pub fn never_finishes(stmt: &Stmt) -> Option<&'static str> {
         }
         Stmt::Switch(s) => switch_never_finishes(s).then_some("a `switch` where every arm exits"),
         Stmt::Try(s) => try_never_finishes(s).then_some("a `try` that always exits"),
-        Stmt::Var(_) | Stmt::Expr(_) => None,
+        Stmt::Var(_) | Stmt::Assignment(_) | Stmt::Expr(_) => None,
     }
 }
 
@@ -35,16 +35,13 @@ pub fn stmts_never_finish(stmts: &[Stmt]) -> bool {
 }
 
 /// Without a final `else`, the chain finishes whenever no condition holds.
-fn if_never_finishes(s: &IfStmt) -> bool {
-    if !stmts_never_finish(&s.then_branch.stmts) {
-        return false;
-    }
+fn if_never_finishes(head: &IfStmt) -> bool {
+    let chain = IfChain::new(head);
 
-    match &s.else_branch {
-        Some(ElseBranch::Block(block)) => stmts_never_finish(&block.stmts),
-        Some(ElseBranch::If(inner)) => if_never_finishes(inner),
-        None => false,
-    }
+    chain.else_block.is_some()
+        && chain
+            .branches()
+            .all(|branch| stmts_never_finish(&branch.stmts))
 }
 
 /// Every arm falls through to the last one unless it leaves on its own, so only the last arm, a
@@ -86,7 +83,9 @@ fn breaks_out(stmts: &[Stmt]) -> bool {
     stmts.iter().any(|stmt| match stmt {
         Stmt::Break(_) => true,
         Stmt::Block(block) => breaks_out(&block.stmts),
-        Stmt::If(s) => if_breaks_out(s),
+        Stmt::If(head) => IfChain::new(head)
+            .branches()
+            .any(|branch| breaks_out(&branch.stmts)),
         Stmt::Try(s) => {
             breaks_out(&s.body.stmts)
                 || s.catches.iter().any(|catch| breaks_out(&catch.body.stmts))
@@ -102,20 +101,9 @@ fn breaks_out(stmts: &[Stmt]) -> bool {
         | Stmt::Return(_)
         | Stmt::Throw(_)
         | Stmt::Var(_)
+        | Stmt::Assignment(_)
         | Stmt::Expr(_) => false,
     })
-}
-
-fn if_breaks_out(s: &IfStmt) -> bool {
-    if breaks_out(&s.then_branch.stmts) {
-        return true;
-    }
-
-    match &s.else_branch {
-        Some(ElseBranch::Block(block)) => breaks_out(&block.stmts),
-        Some(ElseBranch::If(inner)) => if_breaks_out(inner),
-        None => false,
-    }
 }
 
 /// Only a literal `true`, so conditions like `1 > 0` that need evaluating are left alone.

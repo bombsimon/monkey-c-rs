@@ -40,7 +40,7 @@ fn test_var_declaration() {
                 digits: "5.0".into(),
                 has_dot: true,
                 leading_dot: false,
-                suffix: None,
+                has_suffix: false,
                 exponent: None,
             }),
             Type::Semicolon,
@@ -127,12 +127,11 @@ fn test_comment_keeps_lone_carriage_return() {
 #[test]
 fn test_hex_literal() {
     assert_eq!(
-        tokens("0xffcc00 0xFFCC00 0xFfCc00 0XFF"),
+        tokens("0xffcc00 0xFFCC00 0xFfCc00"),
         vec![
             Type::Hex("0xffcc00".into()),
             Type::Hex("0xFFCC00".into()),
             Type::Hex("0xFfCc00".into()),
-            Type::Hex("0XFF".into()),
         ]
     );
 }
@@ -140,27 +139,21 @@ fn test_hex_literal() {
 #[test]
 fn test_float_suffix() {
     assert_eq!(
-        tokens("0f 5F 0.5f"),
+        tokens("0f 5 0.5f"),
         vec![
             Type::Float(FloatLit {
                 digits: "0".into(),
                 has_dot: false,
                 leading_dot: false,
-                suffix: Some('f'),
+                has_suffix: true,
                 exponent: None,
             }),
-            Type::Float(FloatLit {
-                digits: "5".into(),
-                has_dot: false,
-                leading_dot: false,
-                suffix: Some('F'),
-                exponent: None,
-            }),
+            Type::Number("5".into()),
             Type::Float(FloatLit {
                 digits: "0.5".into(),
                 has_dot: true,
                 leading_dot: false,
-                suffix: Some('f'),
+                has_suffix: true,
                 exponent: None,
             }),
         ]
@@ -168,19 +161,15 @@ fn test_float_suffix() {
 }
 
 #[test]
-fn test_leading_dot_with_any_suffix() {
+fn test_leading_dot_double() {
     assert_eq!(
-        tokens(".5d .5l"),
-        vec![
-            Type::Double(DoubleLit {
-                digits: ".5".into(),
-                has_dot: true,
-                leading_dot: true,
-                exponent: None,
-                suffix: 'd',
-            }),
-            Type::Long(".5l".into()),
-        ]
+        tokens(".5d"),
+        vec![Type::Double(DoubleLit {
+            digits: ".5".into(),
+            has_dot: true,
+            leading_dot: true,
+            exponent: None,
+        })]
     );
 }
 
@@ -193,14 +182,14 @@ fn test_leading_dot_float() {
                 digits: ".978".into(),
                 has_dot: true,
                 leading_dot: true,
-                suffix: None,
+                has_suffix: false,
                 exponent: None,
             }),
             Type::Float(FloatLit {
                 digits: ".5".into(),
                 has_dot: true,
                 leading_dot: true,
-                suffix: Some('f'),
+                has_suffix: true,
                 exponent: None,
             }),
         ]
@@ -242,11 +231,11 @@ fn test_char_literal() {
 #[test]
 fn test_hex_long_literal() {
     assert_eq!(
-        tokens("0x800l 0xCAFEL 0X1l"),
+        tokens("0x800l 0xCAFEL 0x1l"),
         vec![
             Type::HexLong("0x800l".into()),
             Type::HexLong("0xCAFEL".into()),
-            Type::HexLong("0X1l".into()),
+            Type::HexLong("0x1l".into()),
         ]
     );
 }
@@ -324,28 +313,28 @@ fn test_exponent_notation() {
                 digits: "6371".into(),
                 has_dot: false,
                 leading_dot: false,
-                suffix: None,
+                has_suffix: false,
                 exponent: Some("e3".into()),
             }),
             Type::Float(FloatLit {
                 digits: "6371".into(),
                 has_dot: false,
                 leading_dot: false,
-                suffix: None,
+                has_suffix: false,
                 exponent: Some("E3".into()),
             }),
             Type::Float(FloatLit {
                 digits: "10".into(),
                 has_dot: false,
                 leading_dot: false,
-                suffix: None,
+                has_suffix: false,
                 exponent: Some("e-2".into()),
             }),
             Type::Float(FloatLit {
                 digits: "1.5".into(),
                 has_dot: true,
                 leading_dot: false,
-                suffix: None,
+                has_suffix: false,
                 exponent: Some("e+10".into()),
             }),
             Type::Double(DoubleLit {
@@ -353,7 +342,6 @@ fn test_exponent_notation() {
                 has_dot: false,
                 leading_dot: false,
                 exponent: Some("e3".into()),
-                suffix: 'd',
             }),
         ]
     );

@@ -1,20 +1,17 @@
 use crate::ast::{
-    AssignOperator, BinaryOperator, Ident, LiteralValue, Position, Separated, Span, Type,
-    UnaryOperator,
+    BinaryOperator, Ident, LiteralValue, Position, Separated, Span, Type, UnaryOperator,
 };
 
-/// An expression. Assignment is an expression in the tree even though Monkey C only allows it
-/// as a statement or `for` clause.
+/// An expression. Assignments aren't among them, since Monkey C only allows those as statements
+/// and `for` clauses.
 #[derive(Debug, PartialEq)]
 pub enum Expr {
     /// A binary operation, e.g. `a + b`.
     Binary(BinaryExpr),
-    /// A prefix or postfix operation, e.g. `-a` or `a++`.
+    /// A prefix operation, e.g. `-a`.
     Unary(UnaryExpr),
     /// A conditional, e.g. `a ? b : c`.
     Ternary(TernaryExpr),
-    /// An assignment, e.g. `a = b` or `a += b`.
-    Assign(AssignExpr),
     /// A function or method call, e.g. `f(a, b)`.
     Call(CallExpr),
     /// Access to a member, e.g. `a.b`.
@@ -64,7 +61,7 @@ pub struct BinaryExpr {
     pub span: Span,
 }
 
-/// A prefix or postfix operator applied to `operand`, e.g. `-a` or `a++`.
+/// A prefix operator applied to `operand`, e.g. `-a`.
 #[derive(Debug, PartialEq)]
 pub struct UnaryExpr {
     pub operator: UnaryOperator,
@@ -83,16 +80,6 @@ pub struct TernaryExpr {
     pub then_expr: Box<Expr>,
     pub colon_pos: Position,
     pub else_expr: Box<Expr>,
-    pub span: Span,
-}
-
-/// Assigning a value to a variable, e.g. `foo = bar` or `biz += 1`.
-#[derive(Debug, PartialEq)]
-pub struct AssignExpr {
-    pub target: Box<Expr>,
-    pub operator: AssignOperator,
-    pub op_pos: Position,
-    pub value: Box<Expr>,
     pub span: Span,
 }
 
@@ -131,8 +118,7 @@ pub struct IndexExpr {
     pub span: Span,
 }
 
-/// Creating a new instance of a class, e.g. `new MyModule.Foo(args)`. `args_open` is `None` for
-/// `new Foo` without parentheses, which means the same as `new Foo()`.
+/// Creating a new instance of a class, e.g. `new MyModule.Foo(args)`.
 ///
 /// <https://developer.garmin.com/connect-iq/reference-guides/monkey-c-reference/#miscellaneous-operators>
 #[derive(Debug, PartialEq)]
@@ -140,7 +126,7 @@ pub struct NewExpr {
     pub class: Ident,
     pub class_span: Span,
     pub args: Separated<CallArg>,
-    pub args_open: Option<Position>,
+    pub args_open: Position,
     pub span: Span,
 }
 
@@ -218,7 +204,6 @@ impl Expr {
             Expr::Binary(e) => &e.span,
             Expr::Unary(e) => &e.span,
             Expr::Ternary(e) => &e.span,
-            Expr::Assign(e) => &e.span,
             Expr::Call(e) => &e.span,
             Expr::Member(e) => &e.span,
             Expr::Index(e) => &e.span,

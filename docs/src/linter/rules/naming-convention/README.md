@@ -3,6 +3,11 @@
 Flags names that don't follow Garmin's
 [Monkey C coding conventions][conventions].
 
+This rule is off by default, since most projects pick their own names, like an
+`m` prefix for members, and would get a finding on almost every declaration.
+Turn it on with
+[`extend-enable`](../../../configuration/settings#extend-enable).
+
 ## Why
 
 Consistent names tell you what something is at a glance, like whether

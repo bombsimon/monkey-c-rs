@@ -14,6 +14,9 @@
 //! literal `true` (or a missing `for` condition) makes a loop endless, since anything else needs
 //! evaluating. A `switch` never finishes when it has a `default`, its last arm never finishes
 //! (earlier arms fall through to it) and no `break` leaves it.
+//!
+//! A lone `break` after an exit is left alone. It's a habit from C, where every `case` ends in one,
+//! and does no harm.
 use monkey_c_parser::ast::{Span, Stmt};
 
 use crate::Diagnostic;
@@ -30,18 +33,28 @@ pub fn check_stmts(stmts: &[Stmt], _ctx: &LintContext) -> Option<Diagnostic> {
         .enumerate()
         .find_map(|(index, stmt)| never_finishes(stmt).map(|reason| (index, reason)))?;
 
-    let first = stmts.get(index + 1)?;
-    let last = stmts.last()?;
+    let rest = &stmts[index + 1..];
 
-    Some(Diagnostic {
-        rule: RULE,
-        message: format!("this code can never run, since it comes after {reason}"),
-        span: Span {
-            start: first.span().start,
-            end: last.span().end,
-        },
-        fix: None,
-    })
+    if let [Stmt::Break(_)] = rest {
+        return None;
+    }
+
+    let first = rest.first()?;
+    let last = rest.last()?;
+
+    let span = Span {
+        start: first.span().start,
+        end: last.span().end,
+    };
+
+    Some(
+        Diagnostic::new(
+            RULE,
+            format!("this code can never run, since it comes after {reason}"),
+            span,
+        )
+        .with_unnecessary(span),
+    )
 }
 
 #[cfg(test)]
@@ -197,6 +210,33 @@ mod tests {
             "function f() { try { g(); } finally { h(); } i(); }",
         ] {
             assert!(flagged(src).is_empty(), "{src}");
+        }
+    }
+
+    #[test]
+    fn leaves_a_lone_break_after_an_exit() {
+        for src in [
+            "function f() { switch (a) { case 1: return 1; break; default: return 2; } }",
+            "function f() { switch (a) { case 1: throw new E(); break; } }",
+            "function f() { while (a) { return; break; } }",
+        ] {
+            assert!(flagged(src).is_empty(), "{src}");
+        }
+    }
+
+    #[test]
+    fn flags_a_break_with_other_code_after_an_exit() {
+        for (src, expected) in [
+            (
+                "function f() { switch (a) { case 1: return 1; g(); break; } }",
+                "g(); break;",
+            ),
+            (
+                "function f() { switch (a) { case 1: return 1; break; g(); } }",
+                "break; g();",
+            ),
+        ] {
+            assert_eq!(flagged(src), [expected], "{src}");
         }
     }
 

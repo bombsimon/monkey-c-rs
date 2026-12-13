@@ -15,6 +15,7 @@ mod position;
 mod uri;
 
 use monkey_c_config::ConfigSource;
+use monkey_c_linter::rules::RuleOptions;
 use monkey_c_linter::suppression;
 
 use std::collections::HashMap;
@@ -179,7 +180,8 @@ fn publish(
         return send_diagnostics(connection, uri, Vec::new());
     }
 
-    let diagnostics = analysis::diagnostics(text, settings.rule_filter(&uri));
+    let diagnostics =
+        analysis::diagnostics(text, &settings.lint.options, settings.rule_filter(&uri));
 
     send_diagnostics(connection, uri, diagnostics)
 }
@@ -279,7 +281,8 @@ fn code_actions(
         return Vec::new();
     }
 
-    let Some((output, findings)) = analysis::lints(text, settings.rule_filter(uri)) else {
+    let options = &settings.lint.options;
+    let Some((output, findings)) = analysis::lints(text, options, settings.rule_filter(uri)) else {
         return Vec::new();
     };
 
@@ -323,7 +326,14 @@ fn code_actions(
     }
 
     if kind_permitted(only, &CodeActionKind::SourceFixAll)
-        && let Some(action) = fix_all_action(uri, text, &mapper, &findings)
+        && let Some(action) = fix_all_action(
+            uri,
+            text,
+            &mapper,
+            findings,
+            options,
+            settings.rule_filter(uri),
+        )
     {
         actions.push(action);
     }
@@ -358,28 +368,27 @@ fn quick_fix(
     })
 }
 
-/// A `source.fixAll` action applying every safe fix at once, or `None` when
-/// nothing has one. Delegates to the linter's `apply_fixes` (which
-/// drops overlapping fixes so the result is well-formed) and emits it as a
-/// single whole-document edit — nested fixes that were skipped resolve on the
-/// next run, matching the CLI's `--fix`.
+/// A `source.fixAll` action applying every safe fix, or `None` when nothing has one. Like the
+/// CLI's `--fix`, it lints and fixes again until nothing changes, so fixes that overlapped or
+/// that only show up after another fix are applied too, and sends the result as a single
+/// whole-document edit.
 fn fix_all_action(
     uri: &Uri,
     text: &str,
     mapper: &PositionMapper,
-    findings: &[monkey_c_linter::Diagnostic],
+    findings: Vec<monkey_c_linter::Diagnostic>,
+    options: &RuleOptions,
+    selected: impl Fn(&str) -> bool,
 ) -> Option<CodeActionResponse> {
-    let fixes: Vec<_> = findings
-        .iter()
-        .filter_map(|finding| finding.fix.as_ref())
-        .filter(|fix| fix.is_safe())
-        .collect();
+    let fixed = monkey_c_linter::fix_until_stable(
+        text,
+        findings,
+        options,
+        selected,
+        monkey_c_linter::Fix::is_safe,
+    )
+    .source;
 
-    if fixes.is_empty() {
-        return None;
-    }
-
-    let fixed = monkey_c_linter::apply_fixes(text, fixes);
     if fixed == text {
         return None;
     }
@@ -500,6 +509,27 @@ mod tests {
     }
 
     #[test]
+    fn fix_all_applies_a_fix_inside_one_it_overlapped() {
+        let uri: Uri = serde_json::from_value(serde_json::json!("file:///a.mc")).expect("uri");
+        let text = "function f(a, b, x) {\n    if (a) {\n        if (b) {\n            x = x + 2;\n        }\n    }\n    return x;\n}\n";
+        let options = RuleOptions::default();
+        let (_, findings) = analysis::lints(text, &options, |_| true).expect("parses");
+        let mapper = PositionMapper::new(text);
+
+        let Some(CodeActionResponse::CodeAction(action)) =
+            fix_all_action(&uri, text, &mapper, findings, &options, |_| true)
+        else {
+            panic!("a fix-all action");
+        };
+        let changes = action.edit.and_then(|edit| edit.changes).expect("changes");
+
+        assert_eq!(
+            changes[&uri][0].new_text,
+            "function f(a, b, x) {\n    if (a && b) {\n            x += 2;\n        }\n    return x;\n}\n"
+        );
+    }
+
+    #[test]
     fn fix_all_leaves_unsafe_fixes_out() {
         assert!(action_titles("var a = b == true;\n", 0, "source.fixAll").is_empty());
         assert_eq!(
@@ -516,7 +546,7 @@ mod tests {
             quick_fix_titles(text, 1),
             vec![
                 "Fix: `a = a + …` can be written as `a += (b == true)`",
-                "Fix (unsafe): comparison to boolean literal — `b == true` can be written as `b`",
+                "Fix (unsafe): `b == true` can be written as `b`",
                 "Ignore `compound-assignment` with a comment",
                 "Ignore `bool-comparison` with a comment",
             ]
@@ -525,11 +555,11 @@ mod tests {
 
     #[test]
     fn offers_to_ignore_a_finding_without_a_fix() {
-        let text = "function Foo() {}\n";
+        let text = "function f(a, b, c, d, e, f, g, h) {}\n";
 
         assert_eq!(
             quick_fix_titles(text, 0),
-            vec!["Ignore `naming-convention` with a comment"]
+            vec!["Ignore `too-many-arguments` with a comment"]
         );
     }
 

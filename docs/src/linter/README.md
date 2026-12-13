@@ -12,12 +12,12 @@ rafiki lint
 ```
 
 ```text
-[bool-comparison] Warning: comparison to boolean literal — `isPm == true` can be written as `isPm`
+[bool-comparison] Warning: `isPm == true` can be written as `isPm`
    ╭─[ source/Clock.mc:4:21 ]
    │
  4 │     var afternoon = isPm == true;
    │                     ──────┬─────
-   │                           ╰─────── comparison to boolean literal — `isPm == true` can be written as `isPm`
+   │                           ╰─────── `isPm == true` can be written as `isPm`
    │
    │ Note: unsafe fix: replace with `isPm`
    │       apply it with `--fix --unsafe-fixes`
@@ -32,6 +32,12 @@ Many rules come with a fix, which `--fix` applies:
 rafiki lint --fix
 rafiki fmt
 ```
+
+`--fix` lints and fixes again until nothing more can be fixed, so it also
+applies fixes that overlapped another one or that only show up after another
+fix, like merging two `if`s and then simplifying the result. It stops after 10
+passes, which would mean two fixes keep undoing each other, and asks you to
+report it.
 
 A fix only changes the code the finding is about and leaves the rest as it is,
 so run the formatter afterwards to tidy up the layout. Findings without a fix
@@ -62,7 +68,8 @@ or to run only a few, use [`enable` and `disable`](../configuration/settings#lin
 in `rafiki.toml` or the matching flags. `enable = ["all"]` runs every rule.
 
 ```sh
-rafiki lint --disable one-class-per-file
+rafiki lint --extend-enable naming-convention
+rafiki lint --disable too-many-arguments
 rafiki lint --list-rules
 ```
 

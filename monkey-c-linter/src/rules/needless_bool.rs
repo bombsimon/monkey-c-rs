@@ -20,12 +20,13 @@
 //! what `!` does to a value without types, and in a ternary, which is how a value is turned into a
 //! `Boolean` on purpose.
 use monkey_c_parser::ast::{
-    BinaryOperator, BlockStmt, ElseBranch, Expr, IfStmt, LiteralValue, Span, Stmt, UnaryOperator,
+    BinaryOperator, BlockStmt, ElseBranch, Expr, IfStmt, Span, Stmt, UnaryOperator,
 };
 
-use crate::rules::bool_comparison::needs_parens_under_not;
+use crate::expressions::{bool_literal, negated};
+use crate::snippet::quotable;
 use crate::visit::LintContext;
-use crate::{Diagnostic, Fix};
+use crate::{Diagnostic, Fix, comments};
 
 pub const RULE: &str = "needless-bool";
 
@@ -78,14 +79,15 @@ pub fn check_expr(expr: &Expr, ctx: &LintContext) -> Option<Diagnostic> {
 
     let condition = &ternary.condition;
     let replacement = condition_text(condition, !then_value, ctx);
-    let full = ctx.source[ternary.span.start..ternary.span.end].trim();
+    let full = ctx.text(ternary.span);
+    let message = match (quotable(full), quotable(&replacement)) {
+        (Some(full), Some(replacement)) => format!("`{full}` can be written as `{replacement}`"),
+        _ => "this ternary can be just its condition".to_string(),
+    };
 
-    Some(Diagnostic {
-        rule: RULE,
-        message: format!("`{full}` can be written as `{replacement}`"),
-        span: ternary.span,
-        fix: fix(ternary.span, condition.span(), replacement, ctx),
-    })
+    let fix = fix(ternary.span, condition.span(), replacement, ctx);
+
+    Some(Diagnostic::new(RULE, message, ternary.span).with_fix(fix))
 }
 
 /// `span` covers the `if` and whatever returns the other value, the `else` or the next `return`.
@@ -98,50 +100,40 @@ fn check_if(if_stmt: &IfStmt, span: Span, negate: bool, ctx: &LintContext) -> Op
     }
 
     let replacement = format!("return {};", condition_text(condition, negate, ctx));
-    let fix = fix(span, condition.span(), replacement.clone(), ctx);
+    let message = match quotable(&replacement) {
+        Some(replacement) => format!("this `if` can be written as `{replacement}`"),
+        None => "this `if` can return its condition directly".to_string(),
+    };
+    let fix = fix(span, condition.span(), replacement, ctx);
+    let fix = if boolean {
+        fix
+    } else {
+        fix.map(Fix::into_unsafe)
+    };
 
-    Some(Diagnostic {
-        rule: RULE,
-        message: format!(
-            "this `if` returns a `Boolean` from its condition and can be `{replacement}`"
-        ),
-        span,
-        fix: if boolean {
-            fix
-        } else {
-            fix.map(Fix::into_unsafe)
-        },
-    })
+    Some(Diagnostic::new(RULE, message, span).with_fix(fix))
 }
 
 /// Left out when a comment sits outside the condition, since the rewrite only keeps the condition.
 fn fix(span: Span, condition: &Span, replacement: String, ctx: &LintContext) -> Option<Fix> {
-    let before = &ctx.source[span.start..condition.start];
-    let after = &ctx.source[condition.end..span.end];
+    let before = ctx.between(span.start, condition.start);
+    let after = ctx.between(condition.end, span.end);
 
-    if has_comment(before) || has_comment(after) {
+    // Around the condition there's no expression besides `true` and `false`, so no string.
+    if comments::contains_comment(before) || comments::contains_comment(after) {
         return None;
     }
 
     Some(Fix::single(span, replacement))
 }
 
-/// Only called on code around the condition that holds no expressions besides `true` and `false`,
-/// so no string can fool it.
-fn has_comment(text: &str) -> bool {
-    text.contains("//") || text.contains("/*")
-}
-
 fn condition_text(condition: &Expr, negate: bool, ctx: &LintContext) -> String {
-    let span = condition.span();
-    let text = ctx.source[span.start..span.end].trim();
+    let text = ctx.expr_text(condition);
 
-    if !negate {
-        text.to_string()
-    } else if needs_parens_under_not(condition) {
-        format!("!({text})")
+    if negate {
+        negated(condition, text)
     } else {
-        format!("!{text}")
+        text.to_string()
     }
 }
 
@@ -156,16 +148,6 @@ fn returned_bool(block: &BlockStmt) -> Option<bool> {
 
 fn bool_value(expr: Option<&Expr>) -> Option<bool> {
     bool_literal(expr?)
-}
-
-fn bool_literal(expr: &Expr) -> Option<bool> {
-    match expr {
-        Expr::Lit(lit) => match lit.value {
-            LiteralValue::Boolean(value) => Some(value),
-            _ => None,
-        },
-        _ => None,
-    }
 }
 
 /// Whether `expr` is always a `Boolean`. `&&` and `||` return one of their operands, so they only
@@ -248,6 +230,33 @@ mod tests {
         ] {
             assert_eq!(fixed_body(body), expected, "{body}");
         }
+    }
+
+    #[test]
+    fn quotes_short_code_in_the_message() {
+        let findings = lint_rules("function f() { return a > b ? true : false; }", &[RULE]);
+
+        assert_eq!(
+            findings[0].message,
+            "`a > b ? true : false` can be written as `a > b`"
+        );
+    }
+
+    #[test]
+    fn leaves_code_over_several_lines_out_of_the_message() {
+        let src = "function f() {
+    var ok = (elapsed >= 300 || elapsed < 0
+        || count > 1000) ? true : false;
+    return ok;
+}
+";
+        let findings = lint_rules(src, &[RULE]);
+
+        assert_eq!(
+            findings[0].message,
+            "this ternary can be just its condition"
+        );
+        assert!(findings[0].fix.is_some());
     }
 
     #[test]

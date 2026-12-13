@@ -1,5 +1,5 @@
-//! `string-equality` — flag `==` / `!=` against a string literal, which compares by reference and
-//! so is never true for two Strings, even with the same text.
+//! `string-equality` — flag `==` / `!=` against a string literal, which compares by reference, so
+//! `==` is never true for two Strings, even with the same text, and `!=` is always true.
 //!
 //! Examples:
 //! - `a == "x"` → `"x".equals(a)`
@@ -7,10 +7,11 @@
 //! - `a != "x"` → `!"x".equals(a)`
 //!
 //! The literal becomes the receiver since `"x".equals(null)` is false, while `a.equals("x")` crashes
-//! when `a` is `null`. The fix is unsafe as it changes the result from always false to comparing
-//! the text, even though that's the only thing the code could have meant.
+//! when `a` is `null`. The fix is unsafe as it changes the result from always false, or always true
+//! for `!=`, to comparing the text, even though that's the only thing the code could have meant.
 use monkey_c_parser::ast::{BinaryOperator, Expr, LiteralValue};
 
+use crate::snippet::quotable;
 use crate::visit::LintContext;
 use crate::{Diagnostic, Fix};
 
@@ -21,9 +22,9 @@ pub fn check_expr(expr: &Expr, ctx: &LintContext) -> Option<Diagnostic> {
         return None;
     };
 
-    let negate = match binary.operator {
-        BinaryOperator::Eq => false,
-        BinaryOperator::NotEq => true,
+    let (negate, outcome) = match binary.operator {
+        BinaryOperator::Eq => (false, "never true"),
+        BinaryOperator::NotEq => (true, "always true"),
         _ => return None,
     };
 
@@ -40,26 +41,27 @@ pub fn check_expr(expr: &Expr, ctx: &LintContext) -> Option<Diagnostic> {
         return None;
     };
 
-    let literal_text = source_text(literal, ctx);
-    let operand_text = source_text(operand, ctx);
+    let literal_text = ctx.expr_text(literal);
+    let operand_text = ctx.expr_text(operand);
     let negation = if negate { "!" } else { "" };
     let replacement = format!("{negation}{literal_text}.equals({operand_text})");
-    let full = ctx.source[binary.span.start..binary.span.end].trim();
-
-    Some(Diagnostic {
-        rule: RULE,
-        message: format!(
-            "`{full}` compares a String by reference and is never true, use `{replacement}`"
+    let full = ctx.text(binary.span);
+    let message = match (quotable(full), quotable(&replacement)) {
+        (Some(full), Some(replacement)) => {
+            format!(
+                "`{full}` compares a `String` by reference and is {outcome}, use `{replacement}`"
+            )
+        }
+        _ => format!(
+            "this `{}` compares a `String` by reference and is {outcome}, use `equals()`",
+            binary.operator.as_str()
         ),
-        span: binary.span,
-        fix: Some(Fix::single(binary.span, replacement).into_unsafe()),
-    })
-}
+    };
 
-fn source_text<'a>(expr: &Expr, ctx: &LintContext<'a>) -> &'a str {
-    let span = expr.span();
-
-    ctx.source[span.start..span.end].trim()
+    Some(
+        Diagnostic::new(RULE, message, binary.span)
+            .with_fix(Fix::single(binary.span, replacement).into_unsafe()),
+    )
 }
 
 fn is_string_literal(expr: &Expr) -> bool {
@@ -103,6 +105,25 @@ mod tests {
             ),
             r#"function f() { if ("stop".equals(mode)) { stop(); } }"#
         );
+    }
+
+    #[test]
+    fn says_what_each_operator_always_gives() {
+        for (expr, expected) in [
+            (
+                r#"a == "x""#,
+                r#"`a == "x"` compares a `String` by reference and is never true, use `"x".equals(a)`"#,
+            ),
+            (
+                r#"a != "x""#,
+                r#"`a != "x"` compares a `String` by reference and is always true, use `!"x".equals(a)`"#,
+            ),
+        ] {
+            let src = format!("function f() {{ return {expr}; }}");
+            let findings = lint_rules(&src, &[RULE]);
+
+            assert_eq!(findings[0].message, expected, "{expr}");
+        }
     }
 
     #[test]

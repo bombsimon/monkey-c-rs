@@ -16,9 +16,10 @@ that member has no initializer and no method in the class assigns it. Setting
 the member counts in any form, like `mView = …`, `me.mView = …`,
 `self.mView = …`, `mView += …` or `mView++`.
 
-An assignment to the bare name in a method that has a parameter or local with
-that name sets the parameter or local, so it doesn't count as setting the
-member.
+An assignment to the bare name in a method that has a parameter with that name,
+or after a local with that name is declared, sets the parameter or local, so it
+doesn't count as setting the member. Before the local's `var`, the name still
+means the member.
 
 ## What it leaves alone
 

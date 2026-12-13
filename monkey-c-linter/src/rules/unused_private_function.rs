@@ -11,7 +11,7 @@
 //! Only the class itself can call a `private` function, so if nothing there refers to it, it's
 //! dead code taking up space on a watch with little memory. That holds for a `private` override of
 //! a parent's method too, like `onUpdate`, since neither the runtime nor the parent ever reaches it.
-use monkey_c_parser::ast::{Ast, FunctionDecl, Visibility};
+use monkey_c_parser::ast::{ClassDecl, FunctionDecl, Visibility};
 
 use crate::Diagnostic;
 use crate::class_members::ClassMembers;
@@ -19,32 +19,33 @@ use crate::visit::LintContext;
 
 pub const RULE: &str = "unused-private-function";
 
-pub fn check_ast(ast: &Ast, _ctx: &LintContext) -> Vec<Diagnostic> {
-    let Ast::Class(class) = ast else {
-        return Vec::new();
-    };
-
-    let members = ClassMembers::collect(class);
-
-    members
+pub fn check_class(class: &ClassMembers, _ctx: &LintContext) -> Vec<Diagnostic> {
+    class
         .functions()
         .filter(|function| function.modifiers.visibility() == Some(&Visibility::Private))
         // `new` calls `initialize` without naming it.
         .filter(|function| function.name.node != "initialize")
-        .filter(|function| !members.is_referenced(&function.name.node))
-        .map(|function| diagnostic(&class.name.node, function))
+        .filter(|function| !class.is_referenced(&function.name.node))
+        .map(|function| diagnostic(class.decl, function))
         .collect()
 }
 
-fn diagnostic(class: &str, function: &FunctionDecl) -> Diagnostic {
+/// In a class that extends another, the function may be a private override, where the fix is to
+/// drop `private` rather than the function, so the message says so.
+fn diagnostic(class: &ClassDecl, function: &FunctionDecl) -> Diagnostic {
     let name = &function.name.node;
+    let class_name = &class.name.node;
 
-    Diagnostic {
-        rule: RULE,
-        message: format!("private function `{name}` is never used in `{class}`"),
-        span: function.name.span,
-        fix: None,
-    }
+    let message = match &class.extends {
+        Some(parent) => format!(
+            "private function `{name}` is never used in `{class_name}`. If it overrides a method \
+             of `{}`, remove `private`, since a parent never calls a private override",
+            parent.node
+        ),
+        None => format!("private function `{name}` is never used in `{class_name}`"),
+    };
+
+    Diagnostic::new(RULE, message, function.name.span).with_unnecessary(function.span)
 }
 
 #[cfg(test)]
@@ -84,6 +85,34 @@ mod tests {
         assert_eq!(
             findings("private function getTimeZoneOld() { return 0; }"),
             ["private function `getTimeZoneOld` is never used in `Foo`"]
+        );
+    }
+
+    #[test]
+    fn says_a_private_override_never_runs_in_a_subclass() {
+        let findings = lint_rules(
+            "class Child extends Base { private function getCode() {} }",
+            &[RULE],
+        );
+
+        assert_eq!(
+            findings[0].message,
+            "private function `getCode` is never used in `Child`. If it overrides a method of \
+             `Base`, remove `private`, since a parent never calls a private override"
+        );
+        assert!(findings[0].fix.is_none());
+    }
+
+    #[test]
+    fn marks_the_whole_function_as_unnecessary() {
+        let src = "class Foo { private function f() { g(); } }";
+        let findings = lint_rules(src, &[RULE]);
+
+        let unnecessary = findings[0].unnecessary.expect("marked as unnecessary");
+
+        assert_eq!(
+            &src[unnecessary.start..unnecessary.end],
+            "private function f() { g(); }"
         );
     }
 
@@ -134,15 +163,5 @@ mod tests {
     #[test]
     fn allows_a_private_initialize() {
         assert!(findings("private function initialize() {}").is_empty());
-    }
-
-    #[test]
-    fn ignores_functions_outside_a_class() {
-        for src in [
-            "private function f() {}",
-            "module M { private function f() {} }",
-        ] {
-            assert!(lint_rules(src, &[RULE]).is_empty(), "{src}");
-        }
     }
 }

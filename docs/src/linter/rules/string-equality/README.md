@@ -5,10 +5,11 @@ Flags an `==` or `!=` where one side is a string literal.
 ## Why
 
 `==` compares Strings by reference, so it's false even when both sides hold the
-same text, even for `"abc" == "abc"` written inline. The code reads as if it
-compares values and never does, like `value.toLower() == "true"`, so the branch
-silently never runs. `equals()` compares the text. `switch` and dictionary keys
-already compare by value, which makes `==` the odd one out.
+same text, even for `"abc" == "abc"` written inline, and `!=` is always true.
+The code reads as if it compares values and never does, like
+`value.toLower() == "true"`, so the branch silently never runs. `equals()`
+compares the text. `switch` and dictionary keys already compare by value, which
+makes `==` the odd one out.
 
 ## What it flags
 
@@ -27,9 +28,10 @@ The literal goes first because `"x".equals(null)` is `false`, while
 ## Fix safety
 
 The fix is [unsafe](../../../linter#unsafe-fixes), as it changes what the
-program does, from always false to comparing the text. That's the only
-behaviour the code could have meant, but a branch that never ran before will
-start running.
+program does, from always false, or always true for `!=`, to comparing the
+text. That's the only behaviour the code could have meant, but a branch that
+never ran before will start running, or one that always ran will start being
+skipped.
 
 ## What it leaves alone
 

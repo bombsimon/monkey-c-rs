@@ -1,7 +1,7 @@
 //! `missing-type-annotation` - flag a parameter, return type or member variable without a type.
 //!
 //! ```monkeyc
-//! class StepView extends WatchUi.View {
+//! class Gauge {
 //!     var steps; // no type
 //!
 //!     function progress(current) { // no type on `current`, no return type
@@ -10,28 +10,30 @@
 //! }
 //! ```
 //!
-//! Untyped code gets no help from the type checker, and makes moving to strict type checking
-//! harder. `initialize` is left without a return type, since the compiler rejects one there.
-//! Locals can't be typed, so only `var`s outside a function count. Off by default, since plenty of
-//! projects aren't typed at all.
-use monkey_c_parser::ast::{Ast, FunctionDecl, Span, VarDecl};
+//! Untyped code gets no help from the type checker, and strict type checking (`-l 3`) rejects it.
+//! Only what strict mode reports is flagged. It takes an override's types from the parent, so
+//! functions in a class that `extends` another are left alone: the parent may be in another file
+//! or the SDK, so whether a function overrides one of its methods can't be known. `initialize` is
+//! left without a return type, since the compiler rejects one there. Locals can't be typed, so
+//! only `var`s outside a function count. Off by default, since plenty of projects aren't typed.
+use monkey_c_parser::ast::{Span, VarDecl};
 
 use crate::Diagnostic;
-use crate::visit::LintContext;
+use crate::function_locals::FunctionLocals;
+use crate::visit::{LintContext, Scope};
 
 pub const RULE: &str = "missing-type-annotation";
 
-/// Every `Ast::Variable` the walk reaches is outside a function, since a function's own `var`s are
-/// statements.
-pub fn check_ast(ast: &Ast, _ctx: &LintContext) -> Vec<Diagnostic> {
-    match ast {
-        Ast::Function(function) => check_function(function),
-        Ast::Variable(decl) => check_variable(decl),
-        _ => Vec::new(),
+pub fn check_function(function: &FunctionLocals, ctx: &LintContext) -> Vec<Diagnostic> {
+    if let Scope::Function {
+        class: Some(class), ..
+    } = ctx.scope
+        && class.decl.extends.is_some()
+    {
+        return Vec::new();
     }
-}
 
-fn check_function(function: &FunctionDecl) -> Vec<Diagnostic> {
+    let function = function.decl;
     let mut diags: Vec<Diagnostic> = function
         .parameters
         .inner
@@ -56,7 +58,11 @@ fn check_function(function: &FunctionDecl) -> Vec<Diagnostic> {
     diags
 }
 
-fn check_variable(decl: &VarDecl) -> Vec<Diagnostic> {
+pub fn check_var_decl(decl: &VarDecl, ctx: &LintContext) -> Vec<Diagnostic> {
+    if let Scope::Function { .. } = ctx.scope {
+        return Vec::new();
+    }
+
     decl.bindings
         .iter()
         .filter(|binding| binding.type_.is_none())
@@ -70,12 +76,7 @@ fn check_variable(decl: &VarDecl) -> Vec<Diagnostic> {
 }
 
 fn diagnostic(message: String, span: Span) -> Diagnostic {
-    Diagnostic {
-        rule: RULE,
-        message,
-        span,
-        fix: None,
-    }
+    Diagnostic::new(RULE, message, span)
 }
 
 #[cfg(test)]
@@ -93,12 +94,11 @@ mod tests {
 
     #[test]
     fn flags_untyped_members_parameters_and_returns() {
-        let src = "class StepView extends WatchUi.View {
+        let src = "class Gauge {
     var steps;
     var goal as Number = 10000;
 
     function initialize() {
-        View.initialize();
     }
 
     function progress(current) {
@@ -133,17 +133,39 @@ mod tests {
     }
 
     #[test]
-    fn checks_module_variables_and_functions_without_a_body() {
-        let src = "module M { var count; }\nclass A { function onTap(event); }";
+    fn checks_module_members_and_functions_without_a_body() {
+        let src =
+            "module M { var count; function f(value) {} }\nclass A { function onTap(event); }";
 
         assert_eq!(
             messages(src),
             [
                 "`count` has no type",
+                "`f` has no return type",
+                "parameter `value` has no type",
                 "`onTap` has no return type",
                 "parameter `event` has no type",
             ]
         );
+    }
+
+    /// `monkeyc -l 3` takes the types of an override like `onUpdate(dc)` from its parent, and
+    /// still reports an untyped member of a subclass.
+    #[test]
+    fn leaves_functions_of_subclasses_but_flags_their_members() {
+        let src = "class StepView extends WatchUi.View {
+    var steps;
+
+    function onUpdate(dc) {
+    }
+
+    function progress(current) {
+        return current;
+    }
+}
+";
+
+        assert_eq!(messages(src), ["`steps` has no type"]);
     }
 
     #[test]
@@ -151,6 +173,7 @@ mod tests {
         for src in [
             "class A { var x as Number?; function f(a as Number) as Void { var local = 1; } }",
             "class A { function initialize(a as Number) { } }",
+            "function f() as Void { for (var i = 0; i < 3; i++) {} }",
             "const LIMIT = 10;",
             "class A { const MAX = 3; }",
         ] {

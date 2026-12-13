@@ -5,10 +5,10 @@ use std::collections::HashSet;
 use monkey_c_parser::ast::{Ast, Binding, ClassDecl, Expr, FunctionDecl, LiteralValue};
 
 use crate::function_locals::FunctionLocals;
-use crate::structural::strip_parens;
 use crate::traverse::{self, Node};
 
 pub struct ClassMembers<'a> {
+    pub decl: &'a ClassDecl,
     variables: Vec<&'a Binding>,
     functions: Vec<&'a FunctionDecl>,
     assigned: HashSet<&'a str>,
@@ -41,16 +41,12 @@ impl<'a> ClassMembers<'a> {
         }
 
         Self {
+            decl: class,
             variables,
             functions,
             assigned,
             referenced,
         }
-    }
-
-    /// The `var` members, without `const`s, which can't be assigned.
-    pub fn variables(&self) -> impl Iterator<Item = &'a Binding> {
-        self.variables.iter().copied()
     }
 
     /// The methods, in the order they're declared.
@@ -61,6 +57,16 @@ impl<'a> ClassMembers<'a> {
     /// Whether the class declares a `var` member called `name`.
     pub fn declares_variable(&self, name: &str) -> bool {
         self.variables.iter().any(|member| member.name.node == name)
+    }
+
+    /// Whether `name` is a `var` member without an initializer that no method assigns.
+    pub fn is_never_set(&self, name: &str) -> bool {
+        let uninitialized = self
+            .variables
+            .iter()
+            .any(|member| member.name.node == name && member.initializer.is_none());
+
+        uninitialized && !self.is_assigned(name)
     }
 
     /// Whether any method assigns the member `name`, with `=`, a compound assignment or `++` / `--`.
@@ -85,23 +91,15 @@ fn collect_assigned<'a>(function: &'a FunctionDecl, assigned: &mut HashSet<&'a s
     let locals = FunctionLocals::collect(function);
 
     traverse::stmts(&body.stmts, &mut |node| {
-        let Node::Expr(expr) = node else {
+        let Node::Assignment(assignment) = node else {
             return;
         };
 
-        let target = match expr {
-            Expr::Assign(assign) => &assign.target,
-            Expr::Unary(unary) if unary.operator.is_increment_or_decrement() => &unary.operand,
-            _ => return,
-        };
-
-        match strip_parens(target) {
-            Expr::Ident(ident) if !locals.declares(&ident.name) => {
+        match assignment.target() {
+            Expr::Ident(ident) if !locals.declares_before(&ident.name, ident.span.start) => {
                 assigned.insert(ident.name.as_str());
             }
-            Expr::Member(member)
-                if matches!(strip_parens(&member.object), Expr::Me(_) | Expr::Self_(_)) =>
-            {
+            Expr::Member(member) if matches!(*member.object, Expr::Me(_) | Expr::Self_(_)) => {
                 assigned.insert(member.property.as_str());
             }
             _ => {}

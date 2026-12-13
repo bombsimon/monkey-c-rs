@@ -7,21 +7,24 @@ with [`extend-enable`](../../../configuration/settings#extend-enable).
 
 ## Why
 
-Untyped code gets no help from the type checker, and it makes moving a project
-to strict type checking (`-l 3`) harder. Strict mode only reports untyped
-parameters and members, not missing return types.
+Untyped code gets no help from the type checker, and strict type checking
+(`-l 3`) rejects it. The rule flags what strict mode reports, so a project can
+find and fix it before turning strict mode on.
 
 ## What it flags
 
 - Function parameters without `as`.
 - Functions without a return type, except `initialize`, where the compiler
-  rejects one. An override of an SDK method like `onUpdate(dc)` counts too,
-  since the rule can't see the SDK's signature.
+  rejects one.
 - Variables declared with `var` in a class, a module or at the top of a file,
   without a type.
 
 ## What it leaves alone
 
+- Functions in a class that `extends` another. Strict mode takes the types of
+  an override like `onUpdate(dc)` from the parent, and the rule can't tell an
+  override from a new function, since the parent may be in another file or the
+  SDK.
 - Local variables, which can't be typed.
 - Constants, whose type comes from their value.
 
@@ -32,12 +35,14 @@ class StepView extends WatchUi.View {
     var steps; // flagged
     var goal as Number = 10000; // fine
 
-    function initialize() { // fine, constructors can't have a return type
-        View.initialize();
+    function onUpdate(dc) { // fine, it may override the parent's method
+        View.onUpdate(dc);
     }
+}
 
+class Gauge {
     function progress(current) { // flagged twice
-        return current * 100 / goal;
+        return current * 100;
     }
 }
 ```

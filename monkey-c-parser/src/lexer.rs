@@ -102,7 +102,7 @@ impl<'a> Lexer<'a> {
         let start_position = self.position;
         let leading_dot = self.ch == b'.';
 
-        if self.ch == b'0' && matches!(self.peek_char(), b'x' | b'X') {
+        if self.ch == b'0' && self.peek_char() == b'x' {
             self.read_n_chars(2); // consume `0x`
             while self.ch.is_ascii_hexdigit() {
                 self.read_char();
@@ -161,28 +161,28 @@ impl<'a> Lexer<'a> {
         let text = self.input[start_position..self.position].to_string();
         let digits = self.input[start_position..digits_end].to_string();
 
+        // Only the long suffix takes either case, and only on an integer.
         match self.ch {
-            b'l' | b'L' => {
+            b'l' | b'L' if !has_dot && exponent.is_none() => {
                 self.read_char();
                 token::Type::Long(self.input[start_position..self.position].to_string())
             }
-            suffix @ (b'd' | b'D') => {
+            b'd' => {
                 self.read_char();
                 token::Type::Double(DoubleLit {
                     digits,
                     has_dot,
                     leading_dot,
                     exponent,
-                    suffix: char::from(suffix),
                 })
             }
-            suffix @ (b'f' | b'F') => {
+            b'f' => {
                 self.read_char();
                 token::Type::Float(FloatLit {
                     digits,
                     has_dot,
                     leading_dot,
-                    suffix: Some(char::from(suffix)),
+                    has_suffix: true,
                     exponent,
                 })
             }
@@ -190,7 +190,7 @@ impl<'a> Lexer<'a> {
                 digits,
                 has_dot,
                 leading_dot,
-                suffix: None,
+                has_suffix: false,
                 exponent,
             }),
             _ => token::Type::Number(text),

@@ -12,48 +12,35 @@
 //! the earlier one already matched.
 //!
 //! Conditions are compared structurally, so formatting differences don't hide a duplicate — `a ==
-//! b` matches `a==b`. Conditions that aren't pure, like a call or `i++`, are ignored since two
-//! structurally identical copies need not evaluate to the same value.
-use monkey_c_parser::ast::{ElseBranch, Expr, IfStmt};
+//! b` matches `a==b`. Only the conditions before the first one that isn't pure, like a call or
+//! `i++`, are compared, since it can change what every condition after it evaluates to.
+use monkey_c_parser::ast::IfStmt;
 
 use crate::Diagnostic;
-use crate::structural::{expr_eq, is_pure};
+use crate::if_chain::IfChain;
+use crate::structural::{expr_eq, is_pure, repeats};
 use crate::visit::LintContext;
 
 pub const RULE: &str = "ifs-same-cond";
 
-pub fn check_if(head: &IfStmt, _ctx: &LintContext) -> Vec<Diagnostic> {
-    let mut seen: Vec<&Expr> = Vec::new();
-    let mut diags = Vec::new();
+pub fn check_if_chain(head: &IfStmt, _ctx: &LintContext) -> Vec<Diagnostic> {
+    let chain = IfChain::new(head);
+    let conditions = chain
+        .ifs
+        .iter()
+        .map(|if_stmt| &if_stmt.condition.inner)
+        .take_while(|condition| is_pure(condition));
 
-    let mut current = head;
-    loop {
-        let condition = &current.condition.inner;
-
-        // A condition with side effects can give a different value each time, so a structural
-        // match doesn't imply the same value.
-        if is_pure(condition) {
-            if seen.iter().any(|earlier| expr_eq(earlier, condition)) {
-                diags.push(Diagnostic {
-                    rule: RULE,
-                    message:
-                        "this `if` has the same condition as an earlier arm in the chain - likely a copy-paste error"
-                            .to_string(),
-                    span: *condition.span(),
-                    fix: None,
-                });
-            } else {
-                seen.push(condition);
-            }
-        }
-
-        match &current.else_branch {
-            Some(ElseBranch::If(inner)) => current = inner,
-            _ => break,
-        }
-    }
-
-    diags
+    repeats(conditions, expr_eq)
+        .into_iter()
+        .map(|condition| {
+            Diagnostic::new(
+                RULE,
+                "this condition repeats an earlier one in the chain, so its branch never runs",
+                *condition.span(),
+            )
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -93,9 +80,8 @@ mod tests {
             "if (foo()) { x(); } else if (foo()) { y(); }",
             "if (a && foo()) { x(); } else if (a && foo()) { y(); }",
             "if (new Foo()) { x(); } else if (new Foo()) { y(); }",
-            "if (i++ > 0) { x(); } else if (i++ > 0) { y(); }",
-            "if (--i > 0) { x(); } else if (--i > 0) { y(); }",
-            "if ((i = next) > 0) { x(); } else if ((i = next) > 0) { y(); }",
+            // A call between them can change what the repeated condition reads.
+            "if (a) { x(); } else if (reset()) { y(); } else if (a) { z(); }",
             // Separate `if`s aren't a chain, since the first can fall through to the second.
             "if (a) { x(); } if (a) { y(); }",
         ] {

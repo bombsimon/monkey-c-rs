@@ -77,15 +77,13 @@ pub enum Parens {
 /// one often disagree on the next, like `0xff` against `0xFF`.
 ///
 /// Nothing here changes whether a literal has a `.`, an exponent or a suffix, since those decide
-/// its type.
+/// its type. The `x` of a hex literal and the `f` and `d` suffixes have no setting, since monkeyc
+/// only takes them lowercase.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Numbers {
-    pub hex_prefix_case: Case,
     pub hex_digit_case: Case,
     pub exponent_case: Case,
     pub exponent_padding: ExponentPadding,
-    pub float_suffix_case: Case,
-    pub double_suffix_case: Case,
     pub long_suffix_case: Case,
     pub leading_zero: LeadingZero,
     pub trailing_zeros: TrailingZeros,
@@ -96,12 +94,9 @@ pub struct Numbers {
 impl Default for Numbers {
     fn default() -> Self {
         Self {
-            hex_prefix_case: Case::Lower,
             hex_digit_case: Case::Upper,
             exponent_case: Case::Lower,
             exponent_padding: ExponentPadding::default(),
-            float_suffix_case: Case::Lower,
-            double_suffix_case: Case::Lower,
             long_suffix_case: Case::Upper,
             leading_zero: LeadingZero::default(),
             trailing_zeros: TrailingZeros::default(),
@@ -113,12 +108,9 @@ impl Numbers {
     /// Every part of a literal kept as written.
     pub fn preserve() -> Self {
         Self {
-            hex_prefix_case: Case::Preserve,
             hex_digit_case: Case::Preserve,
             exponent_case: Case::Preserve,
             exponent_padding: ExponentPadding::Preserve,
-            float_suffix_case: Case::Preserve,
-            double_suffix_case: Case::Preserve,
             long_suffix_case: Case::Preserve,
             leading_zero: LeadingZero::Preserve,
             trailing_zeros: TrailingZeros::Preserve,

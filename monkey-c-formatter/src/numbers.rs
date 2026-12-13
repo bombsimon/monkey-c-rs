@@ -16,49 +16,39 @@ impl Case {
 }
 
 impl Numbers {
-    /// A `0x…` literal, with or without a long suffix.
+    /// A `0x…` literal, with or without a long suffix. The `x` is only valid lowercase.
     pub(crate) fn hex(&self, text: &str) -> String {
         let (prefix, rest) = text.split_at(2);
         let (digits, suffix) = split_long_suffix(rest);
 
         format!(
-            "{}{}{}",
-            self.hex_prefix_case.apply(prefix),
+            "{prefix}{}{}",
             self.hex_digit_case.apply(digits),
             self.long_suffix_case.apply(suffix),
         )
     }
 
-    /// A decimal long literal. The lexer keeps a long's text whole even with a `.` or an
-    /// exponent, like `1.5e+3l`, so the parts are split back out here.
+    /// A decimal long literal, which is always a whole number.
     pub(crate) fn long(&self, text: &str) -> String {
-        let (body, suffix) = split_long_suffix(text);
-        let (digits, exponent) = match body.find(['e', 'E']) {
-            Some(index) => (&body[..index], Some(&body[index..])),
-            None => (body, None),
-        };
+        let (digits, suffix) = split_long_suffix(text);
 
-        self.decimal(digits, exponent, self.long_suffix_case.apply(suffix))
+        format!("{digits}{}", self.long_suffix_case.apply(suffix))
     }
 
+    /// The `f` and `d` suffixes are only valid lowercase, so they're written as they are.
     pub(crate) fn float(&self, lit: &FloatLit) -> String {
-        let suffix = lit
-            .suffix
-            .map(|suffix| self.float_suffix_case.apply(&suffix.to_string()))
-            .unwrap_or_default();
+        let suffix = if lit.has_suffix { "f" } else { "" };
 
         self.decimal(&lit.digits, lit.exponent.as_deref(), suffix)
     }
 
     pub(crate) fn double(&self, lit: &DoubleLit) -> String {
-        let suffix = self.double_suffix_case.apply(&lit.suffix.to_string());
-
-        self.decimal(&lit.digits, lit.exponent.as_deref(), suffix)
+        self.decimal(&lit.digits, lit.exponent.as_deref(), "d")
     }
 
     /// Every decimal literal goes through here, so a setting for the digits or the exponent
     /// applies to all of them alike.
-    fn decimal(&self, digits: &str, exponent: Option<&str>, suffix: String) -> String {
+    fn decimal(&self, digits: &str, exponent: Option<&str>, suffix: &str) -> String {
         format!(
             "{}{}{suffix}",
             self.fraction(digits),
@@ -121,12 +111,12 @@ fn split_long_suffix(text: &str) -> (&str, &str) {
 mod tests {
     use super::*;
 
-    fn float(digits: &str, exponent: Option<&str>, suffix: Option<char>) -> FloatLit {
+    fn float(digits: &str, exponent: Option<&str>, has_suffix: bool) -> FloatLit {
         FloatLit {
             digits: digits.to_string(),
             has_dot: digits.contains('.'),
             leading_dot: digits.starts_with('.'),
-            suffix,
+            has_suffix,
             exponent: exponent.map(str::to_string),
         }
     }
@@ -135,9 +125,9 @@ mod tests {
     fn hex_parts_are_cased_apart() {
         let numbers = Numbers::default();
 
-        assert_eq!(numbers.hex("0XffAa"), "0xFFAA");
+        assert_eq!(numbers.hex("0xffAa"), "0xFFAA");
         assert_eq!(numbers.hex("0xffl"), "0xFFL");
-        assert_eq!(Numbers::preserve().hex("0XffAal"), "0XffAal");
+        assert_eq!(Numbers::preserve().hex("0xffAal"), "0xffAal");
     }
 
     #[test]
@@ -147,47 +137,35 @@ mod tests {
     }
 
     #[test]
-    fn long_with_a_fraction_or_exponent_is_respelled_like_a_float() {
-        let numbers = Numbers {
-            trailing_zeros: TrailingZeros::Trim,
-            ..Numbers::default()
-        };
-
-        assert_eq!(numbers.long("1E+05l"), "1e5L");
-        assert_eq!(numbers.long(".50e-03l"), "0.5e-3L");
-        assert_eq!(Numbers::preserve().long(".50E+03l"), ".50E+03l");
-    }
-
-    #[test]
     fn a_fraction_keeps_one_digit_after_the_dot() {
         let numbers = Numbers {
             trailing_zeros: TrailingZeros::Trim,
             ..Numbers::default()
         };
 
-        assert_eq!(numbers.float(&float("1.50", None, None)), "1.5");
-        assert_eq!(numbers.float(&float("1.0", None, None)), "1.0");
-        assert_eq!(numbers.float(&float("10.000", None, None)), "10.0");
-        assert_eq!(numbers.float(&float("100", None, Some('f'))), "100f");
-        assert_eq!(numbers.float(&float(".50", Some("e3"), None)), "0.5e3");
+        assert_eq!(numbers.float(&float("1.50", None, false)), "1.5");
+        assert_eq!(numbers.float(&float("1.0", None, false)), "1.0");
+        assert_eq!(numbers.float(&float("10.000", None, false)), "10.0");
+        assert_eq!(numbers.float(&float("100", None, true)), "100f");
+        assert_eq!(numbers.float(&float(".50", Some("e3"), false)), "0.5e3");
     }
 
     #[test]
     fn a_fraction_gets_its_leading_zero() {
-        assert_eq!(Numbers::default().float(&float(".5", None, None)), "0.5");
-        assert_eq!(Numbers::preserve().float(&float(".5", None, None)), ".5");
+        assert_eq!(Numbers::default().float(&float(".5", None, false)), "0.5");
+        assert_eq!(Numbers::preserve().float(&float(".5", None, false)), ".5");
     }
 
     #[test]
     fn exponent_padding_is_trimmed() {
         let numbers = Numbers::default();
 
-        assert_eq!(numbers.float(&float("2.5", Some("E+07"), None)), "2.5e7");
-        assert_eq!(numbers.float(&float("2.5", Some("e-07"), None)), "2.5e-7");
-        assert_eq!(numbers.float(&float("1", Some("e00"), Some('F'))), "1e0f");
-        assert_eq!(numbers.float(&float("1", Some("e-00"), None)), "1e0");
+        assert_eq!(numbers.float(&float("2.5", Some("E+07"), false)), "2.5e7");
+        assert_eq!(numbers.float(&float("2.5", Some("e-07"), false)), "2.5e-7");
+        assert_eq!(numbers.float(&float("1", Some("e00"), true)), "1e0f");
+        assert_eq!(numbers.float(&float("1", Some("e-00"), false)), "1e0");
         assert_eq!(
-            Numbers::preserve().float(&float("1", Some("E+07"), None)),
+            Numbers::preserve().float(&float("1", Some("E+07"), false)),
             "1E+07"
         );
     }

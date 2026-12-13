@@ -18,43 +18,35 @@
 use monkey_c_parser::ast::{CaseLabel, SwitchCase, SwitchStmt};
 
 use crate::Diagnostic;
-use crate::structural::{expr_eq, is_pure, type_eq};
+use crate::snippet::quotable;
+use crate::structural::{expr_eq, is_pure, repeats, type_eq};
 use crate::visit::LintContext;
 
 pub const RULE: &str = "duplicate-case";
 
 pub fn check_switch(switch: &SwitchStmt, ctx: &LintContext) -> Vec<Diagnostic> {
-    let mut seen: Vec<&CaseLabel> = Vec::new();
-    let mut diags = Vec::new();
+    let comparable = switch
+        .cases
+        .iter()
+        .filter(|case| is_comparable(&case.label));
 
-    for case in &switch.cases {
-        let label = &case.label;
-
-        if !is_comparable(label) {
-            continue;
-        }
-
-        if seen.iter().any(|earlier| label_eq(earlier, label)) {
-            diags.push(diagnostic(case, ctx));
-        } else {
-            seen.push(label);
-        }
-    }
-
-    diags
+    repeats(comparable, |earlier, case| {
+        label_eq(&earlier.label, &case.label)
+    })
+    .into_iter()
+    .map(|case| diagnostic(case, ctx))
+    .collect()
 }
 
 fn diagnostic(case: &SwitchCase, ctx: &LintContext) -> Diagnostic {
-    let label_text = ctx.source[case.label_span.start..case.label_span.end].trim();
+    let label = quotable(ctx.text(case.label_span))
+        .map_or_else(|| "this label".to_string(), |label| format!("`{label}`"));
 
-    Diagnostic {
-        rule: RULE,
-        message: format!(
-            "`{label_text}` repeats an earlier label in this `switch` and never matches"
-        ),
-        span: case.label_span,
-        fix: None,
-    }
+    Diagnostic::new(
+        RULE,
+        format!("{label} repeats an earlier label in this `switch` and never matches"),
+        case.label_span,
+    )
 }
 
 fn is_comparable(label: &CaseLabel) -> bool {
@@ -122,8 +114,6 @@ mod tests {
             "case instanceof Number: a(); case instanceof Float: b();",
             "case KEY_UP: a(); case Ui.KEY_UP: b();",
             "case foo(): a(); case foo(): b();",
-            "case i++: a(); case i++: b();",
-            "case i += 1: a(); case i += 1: b();",
             "case 1: a(); default: b();",
         ] {
             assert!(findings(cases).is_empty(), "{cases}");

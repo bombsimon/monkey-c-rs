@@ -13,25 +13,22 @@
 //!
 //! A class that extends a base but does *not* override `initialize` is
 //! left alone — Monkey C's implicit no-op constructor still chains.
-use monkey_c_parser::ast::{Ast, BlockStmt, ElseBranch, Expr, IfStmt, Stmt};
+use monkey_c_parser::ast::{BlockStmt, Expr};
 
 use crate::Diagnostic;
+use crate::class_members::ClassMembers;
+use crate::traverse::{self, Node};
 use crate::visit::LintContext;
 
 pub const RULE: &str = "super-initializer-call";
 
-pub fn check_ast(ast: &Ast, _ctx: &LintContext) -> Option<Diagnostic> {
-    let Ast::Class(class) = ast else {
-        return None;
-    };
-
-    let extends = class.extends.as_ref().map(|e| e.node.as_str())?;
+pub fn check_class(class: &ClassMembers, _ctx: &LintContext) -> Option<Diagnostic> {
+    let extends = class.decl.extends.as_ref().map(|e| e.node.as_str())?;
     let parent_last = extends.rsplit('.').next().unwrap_or(extends);
 
-    let init = class.body.iter().find_map(|n| match n {
-        Ast::Function(f) if f.name.node == "initialize" => Some(f),
-        _ => None,
-    })?;
+    let init = class
+        .functions()
+        .find(|function| function.name.node == "initialize")?;
 
     let Some(body) = &init.body else {
         return None;
@@ -41,42 +38,27 @@ pub fn check_ast(ast: &Ast, _ctx: &LintContext) -> Option<Diagnostic> {
         return None;
     }
 
-    Some(Diagnostic {
-        rule: RULE,
-        message: format!(
-            "`{}.initialize` should call `{}.initialize(...)` to chain to the superclass",
-            class.name.node, parent_last
+    Some(Diagnostic::new(
+        RULE,
+        format!(
+            "`{}.initialize` never calls `{}.initialize`, which Monkey C doesn't do for you",
+            class.decl.name.node, parent_last
         ),
-        span: init.span,
-        fix: None,
-    })
+        init.span,
+    ))
 }
 
+/// Whether a call to `parent.initialize` appears anywhere in `body`, in any statement or expression.
 fn block_contains_super_init(body: &BlockStmt, parent: &str) -> bool {
-    body.stmts
-        .iter()
-        .any(|s| stmt_contains_super_init(s, parent))
-}
+    let mut found = false;
 
-fn stmt_contains_super_init(stmt: &Stmt, parent: &str) -> bool {
-    match stmt {
-        Stmt::Expr(s) => is_super_init_call(&s.expr, parent),
-        Stmt::Block(b) => block_contains_super_init(b, parent),
-        Stmt::If(s) => if_contains_super_init(s, parent),
-        _ => false,
-    }
-}
+    traverse::stmts(&body.stmts, &mut |node| {
+        if let Node::Expr(expr) = node {
+            found |= is_super_init_call(expr, parent);
+        }
+    });
 
-fn if_contains_super_init(s: &IfStmt, parent: &str) -> bool {
-    if block_contains_super_init(&s.then_branch, parent) {
-        return true;
-    }
-
-    match &s.else_branch {
-        Some(ElseBranch::Block(b)) => block_contains_super_init(b, parent),
-        Some(ElseBranch::If(inner)) => if_contains_super_init(inner, parent),
-        None => false,
-    }
+    found
 }
 
 fn is_super_init_call(expr: &Expr, parent: &str) -> bool {
@@ -114,6 +96,11 @@ mod tests {
             "class Foo extends WatchUi.View { function initialize() { View.initialize(); } }",
             "class Foo extends WatchUi.View { function initialize() { WatchUi.View.initialize(); } }",
             "class Foo extends Base { function initialize(x) { if (x) { Base.initialize(x); } } }",
+            "class Foo extends Base { function initialize() { try { Base.initialize(); } catch (e) { } } }",
+            "class Foo extends Base { function initialize() { for (;;) { Base.initialize(); } } }",
+            "class Foo extends Base { function initialize() { switch (a) { default: Base.initialize(); } } }",
+            "class Foo extends Base { function initialize() { var x = Base.initialize(); } }",
+            "class Foo extends Base { function initialize() { return Base.initialize(); } }",
         ] {
             assert!(lint_rules(src, &[RULE]).is_empty(), "{src}");
         }

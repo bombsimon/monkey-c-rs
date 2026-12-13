@@ -115,30 +115,13 @@ impl Printer<'_> {
         let header = self.paren_condition_header("if", &s.condition, s.then_branch.span.start);
         let mut parts = vec![header, self.block_to_doc(&s.then_branch)];
 
-        // Comments on the `else` line belong to the else branch.
-        let max_pos = s.else_kw_start.unwrap_or(usize::MAX);
+        let (Some(else_branch), Some(else_kw_start)) = (&s.else_branch, s.else_kw_start) else {
+            parts.push(self.drain_trailing_doc(s.then_branch.span.end, usize::MAX));
 
-        let has_trailing = self.has_trailing_line_comment(s.then_branch.span.end, max_pos);
-        parts.push(self.drain_trailing_doc(s.then_branch.span.end, max_pos));
-
-        let Some(else_branch) = &s.else_branch else {
             return Doc::Concat(parts);
         };
 
-        // Comments on their own lines between `}` and `else` stay there rather than moving
-        // between `else` and its `{`.
-        let before_else = s
-            .else_kw_start
-            .map(|kw| self.drain_leading_doc(kw))
-            .unwrap_or(Doc::Empty);
-
-        if !matches!(before_else, Doc::Empty) || has_trailing {
-            parts.push(Doc::HardLine);
-            parts.push(before_else);
-            parts.push(Doc::text("else"));
-        } else {
-            parts.push(Doc::text(" else"));
-        }
+        parts.push(self.keyword_after_block(s.then_branch.span.end, else_kw_start, "else"));
 
         match else_branch {
             ElseBranch::Block(b) => parts.push(self.block_after_keyword_to_doc(b)),
@@ -244,9 +227,13 @@ impl Printer<'_> {
 
     fn try_stmt_to_doc(&self, s: &TryStmt) -> Doc {
         let mut parts = vec![Doc::text("try "), self.block_to_doc(&s.body)];
+        let mut previous_end = s.body.span.end;
 
         for catch in &s.catches {
-            let mut header = vec![Doc::text(" catch ("), Doc::text(&catch.binding)];
+            parts.push(self.keyword_after_block(previous_end, catch.span.start, "catch"));
+            previous_end = catch.body.span.end;
+
+            let mut header = vec![Doc::text(" ("), Doc::text(&catch.binding)];
             if let Some(ty) = &catch.type_filter {
                 header.push(Doc::text(" instanceof "));
                 header.push(self.type_to_doc(ty));
@@ -257,12 +244,33 @@ impl Printer<'_> {
             parts.push(self.block_after_keyword_to_doc(&catch.body));
         }
 
-        if let Some(f) = &s.finally {
-            parts.push(Doc::text(" finally"));
-            parts.push(self.block_after_keyword_to_doc(f));
+        if let (Some(finally), Some(finally_kw_start)) = (&s.finally, s.finally_kw_start) {
+            parts.push(self.keyword_after_block(previous_end, finally_kw_start, "finally"));
+            parts.push(self.block_after_keyword_to_doc(finally));
         }
 
         Doc::Concat(parts)
+    }
+
+    /// Render `keyword`, such as `else` or `catch`, after a block ending at `block_end`. Comments
+    /// on their own lines between the `}` and the keyword stay there rather than moving between
+    /// the keyword and its `{`, and the keyword moves to its own line after them.
+    fn keyword_after_block(&self, block_end: usize, keyword_start: usize, keyword: &str) -> Doc {
+        // Comments on the keyword's line belong to what follows it.
+        let has_trailing = self.has_trailing_line_comment(block_end, keyword_start);
+        let trailing = self.drain_trailing_doc(block_end, keyword_start);
+        let before_keyword = self.drain_leading_doc(keyword_start);
+
+        if matches!(before_keyword, Doc::Empty) && !has_trailing {
+            return Doc::concat(vec![trailing, Doc::text(format!(" {keyword}"))]);
+        }
+
+        Doc::concat(vec![
+            trailing,
+            Doc::HardLine,
+            before_keyword,
+            Doc::text(keyword),
+        ])
     }
 
     /// Render a block `{ … }` with the comments before its `{` and after it on the same line.
@@ -428,7 +436,9 @@ impl Printer<'_> {
                         self.drain_leading_doc(v.span.start),
                         self.var_decl_to_doc(v),
                     ]),
-                    Some(ForInit::Expr(exprs)) => self.expr_list_to_doc(exprs),
+                    Some(ForInit::Assignments(assignments)) => {
+                        self.assignment_list_to_doc(assignments)
+                    }
                 };
 
                 // Built in source order, so each `;` takes the comments written before it.
@@ -450,7 +460,7 @@ impl Printer<'_> {
 
                 if let Some(update) = &s.header.inner.update {
                     parts.push(Doc::text(" "));
-                    parts.push(self.expr_list_to_doc(update));
+                    parts.push(self.assignment_list_to_doc(update));
                 }
 
                 parts.push(self.drain_before_close_doc(s.header.close));
@@ -471,6 +481,12 @@ impl Printer<'_> {
             Stmt::Switch(s) => self.switch_stmt_to_doc(s),
             Stmt::Try(s) => self.try_stmt_to_doc(s),
             Stmt::Var(var_stmt) => self.var_stmt_to_doc(var_stmt),
+            Stmt::Assignment(s) => {
+                let mut parts = vec![self.assignment_to_doc(&s.assignment)];
+                self.push_before_semi(&mut parts, s.semi_pos);
+
+                Doc::Concat(parts)
+            }
             Stmt::Expr(s) => {
                 let mut parts = vec![self.expr_inner_to_doc(&s.expr)];
                 self.push_before_semi(&mut parts, s.semi_pos);

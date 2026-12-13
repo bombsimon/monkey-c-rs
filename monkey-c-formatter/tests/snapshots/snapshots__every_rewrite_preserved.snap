@@ -1,12 +1,14 @@
 ---
 source: monkey-c-formatter/tests/snapshots.rs
-expression: "format_with(r#\"\nusing Toybox.B;\nusing Toybox.A;\n\n(:first, :second)\nstatic private var x as Number | Null = (1);\n\nfunction f() as (Method() as Boolean) {\n    return @Rez.Strings.name;\n}\n\"#.trim(),\npreserving,)"
+expression: "format_with(r#\"\nusing Toybox.B;\nusing Toybox.A;\n\nclass C {\n    (:first, :second)\n    static private var x as Number | Null = (1);\n}\n\nfunction f() as (Method() as Boolean) {\n    return @Rez.Strings.name;\n}\n\"#.trim(),\npreserving,)"
 ---
 using Toybox.B;
 using Toybox.A;
 
-(:first, :second)
-static private var x as Number | Null = (1);
+class C {
+    (:first, :second)
+    static private var x as Number | Null = (1);
+}
 
 function f() as (Method() as Boolean) {
     return @Rez.Strings.name;

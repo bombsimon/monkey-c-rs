@@ -6,5 +6,5 @@ function f() {
     var lowerSuffix = 9000L;
     var upperSuffix = 9000L;
     var hexLong = 0xFFL;
-    var overflowLong = 99999999999999999999L;
+    var maxLong = 9223372036854775807L;
 }

@@ -19,6 +19,10 @@ such as `onUpdate` or a method the parent class calls itself. The compiler
 accepts it, but neither the runtime nor the parent ever reaches it, so they keep
 calling the parent's version. Drop `private` to make the override run.
 
+The linter only sees one file, so it can't tell whether a function in a class
+that extends another is such an override. The message for those says to remove
+`private` if it is.
+
 ## What it leaves alone
 
 - `hidden`, `protected` and public functions, since subclasses in other files

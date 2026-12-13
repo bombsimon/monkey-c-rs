@@ -2,7 +2,7 @@
 
 Flags a function with a
 [cyclomatic complexity](https://en.wikipedia.org/wiki/Cyclomatic_complexity)
-over 10.
+over 10, or the limit you set.
 
 This rule is off by default, since it's a hint to split a function up rather
 than a bug. Turn it on with
@@ -18,7 +18,13 @@ Functions whose cyclomatic complexity is over 10, the limit McCabe proposed
 with the metric and `ruff`'s default. It starts at 1 and each `if`, `else if`,
 `case`, loop, `catch`, `?:`, `&&` and `||` adds one, the same as `eslint`'s
 `complexity`. `else` and `default` don't, since they're the path taken when
-nothing else is. The limit can't be changed yet.
+nothing else is. Change the limit with
+[`max-complexity`](../../../configuration/settings#complex-function-max-complexity):
+
+```toml
+[lint.complex-function]
+max-complexity = 15
+```
 
 ## Example
 

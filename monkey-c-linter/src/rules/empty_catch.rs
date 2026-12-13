@@ -20,26 +20,21 @@ pub fn check_try(try_stmt: &TryStmt, ctx: &LintContext) -> Vec<Diagnostic> {
     try_stmt
         .catches
         .iter()
-        .filter(|catch| blocks::is_empty(&catch.body, ctx.source))
-        .map(|catch| Diagnostic {
-            rule: RULE,
-            message: "this `catch` ignores the error, handle it or explain why in a comment"
-                .to_string(),
-            span: catch.span,
-            fix: None,
+        .filter(|catch| blocks::is_empty(&catch.body, ctx))
+        .map(|catch| {
+            Diagnostic::new(
+                RULE,
+                "this `catch` ignores the error, handle it or explain why in a comment",
+                catch.span,
+            )
         })
         .collect()
 }
 
 #[cfg(test)]
 mod tests {
-    use monkey_c_parser::parser::Parser;
-
     use super::RULE;
-    use crate::rules::unused_ignore;
-    use crate::suppression::ignore_fix;
-    use crate::test_support::lint_rules;
-    use crate::{apply_fixes, lint};
+    use crate::test_support::{lint_rules, silenced};
 
     /// The source text of each finding in `src`.
     fn flagged(src: &str) -> Vec<&str> {
@@ -65,7 +60,7 @@ mod tests {
     #[test]
     fn flags_each_empty_catch_of_a_try() {
         let src = "function f() {
-    try { load(); } catch (e instanceof A) { } catch (e) { log(e); } catch (e) {}
+    try { load(); } catch (e instanceof A) { } catch (e instanceof B) { log(e); } catch (e) {}
 }
 ";
 
@@ -103,16 +98,9 @@ mod tests {
     }
 }
 ";
-        let output = Parser::new(src).parse().expect("parse");
-        let finding = lint(&output, src)
-            .into_iter()
-            .find(|finding| finding.rule == RULE)
-            .expect("an empty catch");
-        let fix = ignore_fix(&output, src, &finding).expect("can be ignored");
-        let ignored = apply_fixes(src, [&fix]);
+        let ignored = silenced(src, RULE);
 
         assert!(ignored.contains("} catch (e) { // rafiki: ignore[empty-catch]"));
-        assert!(lint_rules(&ignored, &[RULE, unused_ignore::RULE]).is_empty());
     }
 
     #[test]

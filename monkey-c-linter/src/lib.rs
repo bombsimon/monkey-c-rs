@@ -5,9 +5,12 @@
 //!
 //! # Adding a rule
 //!
-//! 1. Add a module under [`rules`] with a `RULE` name and a check function for the nodes it looks
-//!    at, such as `check_expr(&Expr, &LintContext) -> Option<Diagnostic>`.
-//! 2. Call the check from the matching `dispatch_*` function in [`visit`].
+//! 1. Add a module under [`rules`] with a `RULE` name and a `check_*` function named after the
+//!    node it looks at, such as `check_expr(&Expr, &LintContext)`. It returns an
+//!    `Option<Diagnostic>` when it reports on that node itself, which gives at most one finding, and
+//!    a `Vec<Diagnostic>` when it reports on parts of it, like the arms of a `switch`.
+//! 2. Call the check from the matching `dispatch_*` function in [`visit`], keeping each one in
+//!    alphabetical order.
 //! 3. List the rule in [`rules::ALL`], and give it a page under `docs/src/linter/rules` linked
 //!    from `SUMMARY.md`. Run `just update-docs` to refresh the rules table. Mark a fix that
 //!    changes what the code does with [`Fix::into_unsafe`], and the rule as
@@ -19,9 +22,14 @@
 mod blocks;
 mod class_members;
 mod comments;
+mod expressions;
+mod fixing;
 mod flow;
 mod function_locals;
+mod if_chain;
+mod lines;
 pub mod rules;
+mod snippet;
 mod structural;
 pub mod suppression;
 mod traverse;
@@ -30,8 +38,13 @@ pub mod visit;
 use monkey_c_parser::ast::Span;
 use monkey_c_parser::parser::ParseOutput;
 
+use std::cmp::Reverse;
+
+use crate::rules::RuleOptions;
 use crate::suppression::Suppressions;
 use crate::visit::LintContext;
+
+pub use crate::fixing::{FixOutcome, FixStop, MAX_FIX_PASSES, fix_until_stable};
 
 /// A finding of one rule.
 #[derive(Debug, Clone, PartialEq)]
@@ -42,6 +55,38 @@ pub struct Diagnostic {
     /// What the finding is about. Only its start decides which `rafiki: ignore` comment covers it.
     pub span: Span,
     pub fix: Option<Fix>,
+    /// Code that does nothing and could be deleted, so an editor can fade it. It may be wider
+    /// than `span`, such as a whole function when `span` is its name.
+    pub unnecessary: Option<Span>,
+}
+
+impl Diagnostic {
+    /// A finding of `rule` without a fix.
+    pub fn new(rule: &'static str, message: impl Into<String>, span: Span) -> Self {
+        Self {
+            rule,
+            message: message.into(),
+            span,
+            fix: None,
+            unnecessary: None,
+        }
+    }
+
+    /// The same finding with `fix`, which may be `None` when a fix only applies sometimes.
+    pub fn with_fix(self, fix: impl Into<Option<Fix>>) -> Self {
+        Self {
+            fix: fix.into(),
+            ..self
+        }
+    }
+
+    /// The same finding, marking `span` as code that could be deleted.
+    pub fn with_unnecessary(self, span: Span) -> Self {
+        Self {
+            unnecessary: Some(span),
+            ..self
+        }
+    }
 }
 
 /// Replace `span` with `replacement`, which deletes it when empty.
@@ -99,23 +144,24 @@ impl Fix {
     }
 }
 
-/// Run all rules over `output` and return their diagnostics, in source order.
+/// Run all rules with their default options over `output` and return their diagnostics, in
+/// source order.
 pub fn lint(output: &ParseOutput, source: &str) -> Vec<Diagnostic> {
-    lint_selected(output, source, |_| true)
+    lint_selected(output, source, &RuleOptions::default(), |_| true)
 }
 
-/// Like [`lint`], but only reports the rules `selected` accepts. Findings silenced by a
-/// `rafiki: ignore` comment are dropped either way, so their fixes are never applied.
+/// Like [`lint`], but with `options` and only reporting the rules `selected` accepts. Findings
+/// silenced by a `rafiki: ignore` comment are dropped either way, so their fixes are never applied.
 pub fn lint_selected(
     output: &ParseOutput,
     source: &str,
+    options: &RuleOptions,
     selected: impl Fn(&str) -> bool,
 ) -> Vec<Diagnostic> {
     let ctx = LintContext {
         source,
-        class: None,
-        function: None,
-        locals: None,
+        options,
+        scope: visit::Scope::Module,
     };
     let mut diags = Vec::new();
     visit::walk(&output.ast, &ctx, &mut diags);
@@ -128,7 +174,10 @@ pub fn lint_selected(
     diags.extend(directive_findings);
     diags.retain(|d| selected(d.rule));
 
-    diags.sort_by_key(|d| d.span.start);
+    // At the same start the outer finding goes first, so its fix applies before the ones inside it,
+    // which are linted again in the next pass. The rule name breaks any tie left, so neither
+    // depends on the order rules are called in.
+    diags.sort_by_key(|d| (d.span.start, Reverse(d.span.end), d.rule));
     diags
 }
 
@@ -177,18 +226,91 @@ mod tests {
 
 #[cfg(test)]
 mod test_support {
+    use monkey_c_parser::ast::{Ast, FunctionDecl, Stmt};
     use monkey_c_parser::parser::Parser;
 
-    use crate::{Diagnostic, apply_fixes, lint};
+    use crate::rules::{RuleOptions, missing_type_annotation, unused_ignore};
+    use crate::suppression::ignore_fix;
+    use crate::{Diagnostic, apply_fixes, lint_selected};
+
+    /// The findings in `src` of the rules `selected` accepts.
+    pub(crate) fn lint_where(src: &str, selected: impl Fn(&str) -> bool) -> Vec<Diagnostic> {
+        let output = Parser::new(src).parse().expect("parse");
+
+        lint_selected(&output, src, &RuleOptions::default(), selected)
+    }
+
+    /// Every rule but `missing-type-annotation`, which would flag almost every example.
+    pub(crate) fn all_rules(rule: &str) -> bool {
+        rule != missing_type_annotation::RULE
+    }
+
+    /// The findings of [`all_rules`] in `src`.
+    pub(crate) fn lint_all(src: &str) -> Vec<Diagnostic> {
+        lint_where(src, all_rules)
+    }
 
     /// The findings of `rules` in `src`.
     pub(crate) fn lint_rules(src: &str, rules: &[&str]) -> Vec<Diagnostic> {
+        lint_rules_with(src, rules, &RuleOptions::default())
+    }
+
+    /// The findings of `rules` in `src`, linted with `options`.
+    pub(crate) fn lint_rules_with(
+        src: &str,
+        rules: &[&str],
+        options: &RuleOptions,
+    ) -> Vec<Diagnostic> {
         let output = Parser::new(src).parse().expect("parse");
 
-        lint(&output, src)
-            .into_iter()
-            .filter(|diagnostic| rules.contains(&diagnostic.rule))
-            .collect()
+        lint_selected(&output, src, options, |rule| rules.contains(&rule))
+    }
+
+    /// `src` after silencing its first `rule` finding with [`ignore_fix`].
+    pub(crate) fn ignored(src: &str, rule: &str) -> Option<String> {
+        let output = Parser::new(src).parse().expect("parse");
+        let finding = lint_all(src).into_iter().find(|d| d.rule == rule)?;
+
+        Some(apply_fixes(src, [&ignore_fix(&output, src, &finding)?]))
+    }
+
+    /// `src` after silencing its first `rule` finding, checked to leave neither that finding nor
+    /// an `unused-ignore` one behind.
+    pub(crate) fn silenced(src: &str, rule: &str) -> String {
+        let silenced = ignored(src, rule).expect("can be ignored");
+
+        assert!(
+            lint_rules(&silenced, &[rule, unused_ignore::RULE]).is_empty(),
+            "{silenced}"
+        );
+
+        silenced
+    }
+
+    /// `check` applied to the first function in `src`.
+    pub(crate) fn with_first_function<T>(src: &str, check: impl FnOnce(&FunctionDecl) -> T) -> T {
+        let output = Parser::new(src).parse().expect("parse");
+        let Ast::Document(nodes, _) = &output.ast else {
+            panic!("a document");
+        };
+        let Some(Ast::Function(function)) = nodes.first() else {
+            panic!("a function");
+        };
+
+        check(function)
+    }
+
+    /// `check` applied to the first statement of `body`, parsed as the body of a function.
+    pub(crate) fn with_first_stmt<T>(body: &str, check: impl FnOnce(&Stmt) -> T) -> T {
+        let src = format!("function f() {{ {body} }}");
+
+        with_first_function(&src, |function| {
+            let Some(stmt) = function.body.as_ref().and_then(|body| body.stmts.first()) else {
+                panic!("a statement");
+            };
+
+            check(stmt)
+        })
     }
 
     /// `src` with the fixes for the findings of `rules` applied.

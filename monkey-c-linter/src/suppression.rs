@@ -5,9 +5,11 @@
 //! working when the formatter reflows that node over several lines.
 use std::ops::Range;
 
-use monkey_c_parser::ast::{Ast, CommentStmt, ElseBranch, IfStmt, Span, Stmt};
+use monkey_c_parser::ast::{Ast, CommentStmt, Span, Stmt};
 use monkey_c_parser::parser::ParseOutput;
 
+use crate::if_chain::IfChain;
+use crate::lines::{line_range, own_lines};
 use crate::rules::{self, invalid_directive, unused_ignore};
 use crate::{Diagnostic, Fix};
 
@@ -282,18 +284,12 @@ fn rule_problem(name: &str) -> Option<String> {
 /// The span to delete to remove `comment`: its whole line when it's alone on it, or the comment
 /// and the space before it when it trails code.
 fn removal(comment: Span, source: &str) -> Span {
-    let line_start = line_range(source, comment.start).start;
-    let line_end = line_range(source, comment.end).end;
-
-    let before = &source[line_start..comment.start];
-    let after = &source[comment.end..line_end];
-
-    if before.trim().is_empty() && after.trim().is_empty() {
-        return Span {
-            start: line_start,
-            end: (line_end + 1).min(source.len()),
-        };
+    if let Some(lines) = own_lines(comment, source) {
+        return lines;
     }
+
+    let line_start = line_range(source, comment.start).start;
+    let before = &source[line_start..comment.start];
 
     Span {
         start: line_start + before.trim_end().len(),
@@ -548,13 +544,6 @@ fn next_token(source: &str, mut pos: usize, comments: &[CommentStmt]) -> usize {
     }
 }
 
-fn line_range(source: &str, pos: usize) -> Range<usize> {
-    let start = source[..pos].rfind('\n').map_or(0, |i| i + 1);
-    let end = source[pos..].find('\n').map_or(source.len(), |i| pos + i);
-
-    start..end
-}
-
 /// The spans of every declaration and statement a suppression comment can sit above.
 fn node_spans(ast: &Ast) -> Vec<Span> {
     let mut spans = Vec::new();
@@ -572,16 +561,13 @@ fn collect_seq(nodes: &[Ast], spans: &mut Vec<Span>) {
     for (i, node) in nodes.iter().enumerate() {
         collect_ast(node, spans);
 
-        // Annotations are siblings of the declaration they decorate, so a comment above them has
-        // to reach past them to the declaration.
+        // An annotation is a sibling of the declaration it decorates, so a comment above it has to
+        // reach past it to the declaration.
         let Ast::Annotation(_, annotation) = node else {
             continue;
         };
 
-        let decorated = nodes[i + 1..]
-            .iter()
-            .find(|next| !matches!(next, Ast::Annotation(..)))
-            .and_then(Ast::span);
+        let decorated = nodes.get(i + 1).and_then(Ast::span);
 
         if let Some(decl) = decorated {
             spans.push(Span {
@@ -621,7 +607,9 @@ fn collect_stmt(stmt: &Stmt, spans: &mut Vec<Span>) {
 
     match stmt {
         Stmt::Block(block) => collect_stmts(&block.stmts, spans),
-        Stmt::If(s) => collect_if(s, spans),
+        Stmt::If(head) => IfChain::new(head)
+            .branches()
+            .for_each(|branch| collect_stmts(&branch.stmts, spans)),
         Stmt::While(s) => collect_stmts(&s.body.stmts, spans),
         Stmt::DoWhile(s) => collect_stmts(&s.body.stmts, spans),
         Stmt::For(s) => collect_stmts(&s.body.stmts, spans),
@@ -645,29 +633,11 @@ fn collect_stmt(stmt: &Stmt, spans: &mut Vec<Span>) {
     }
 }
 
-fn collect_if(s: &IfStmt, spans: &mut Vec<Span>) {
-    collect_stmts(&s.then_branch.stmts, spans);
-
-    match &s.else_branch {
-        Some(ElseBranch::Block(block)) => collect_stmts(&block.stmts, spans),
-        Some(ElseBranch::If(inner)) => collect_if(inner, spans),
-        None => {}
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{apply_fixes, lint_selected};
-    use monkey_c_parser::parser::Parser;
-
-    /// The findings `rafiki lint` reports with no rules chosen, so a rule that's off by default
-    /// doesn't show up in examples written for others.
-    fn lint(output: &ParseOutput, source: &str) -> Vec<Diagnostic> {
-        lint_selected(output, source, |name| {
-            rules::find(name).is_none_or(|rule| rule.enabled_by_default)
-        })
-    }
+    use crate::apply_fixes;
+    use crate::test_support::{ignored, lint_all, lint_where};
 
     fn comment(text: &str) -> CommentStmt {
         CommentStmt {
@@ -697,16 +667,12 @@ mod tests {
 
     /// The rule names of the findings left after suppression.
     fn rules(src: &str) -> Vec<&'static str> {
-        let output = Parser::new(src).parse().expect("parse");
-
-        lint(&output, src).iter().map(|d| d.rule).collect()
+        lint_all(src).iter().map(|d| d.rule).collect()
     }
 
     /// The messages of the findings `rule` reports.
     fn messages(src: &str, rule: &str) -> Vec<String> {
-        let output = Parser::new(src).parse().expect("parse");
-
-        lint(&output, src)
+        lint_all(src)
             .into_iter()
             .filter(|d| d.rule == rule)
             .map(|d| d.message)
@@ -715,8 +681,7 @@ mod tests {
 
     /// `src` after applying every fix once, as `rafiki lint --fix` does.
     fn fixed(src: &str) -> String {
-        let output = Parser::new(src).parse().expect("parse");
-        let findings = lint(&output, src);
+        let findings = lint_all(src);
 
         apply_fixes(src, findings.iter().filter_map(|d| d.fix.as_ref()))
     }
@@ -902,11 +867,10 @@ class foo {
     }
 
     #[test]
-    fn own_line_comment_reaches_past_annotations() {
+    fn own_line_comment_reaches_past_an_annotation() {
         let src = r#"
 // rafiki: ignore[naming-convention]
-(:test)
-(:debug)
+(:test :debug)
 function Foo() {}
 function Bar() {}
 "#;
@@ -1050,9 +1014,7 @@ var a = 1; // rafiki: ignore[compound-assignment]
         let src = r#"
 var a as Number = 1; // rafiki: ignore[compound-assignment]
 "#;
-        let output = Parser::new(src).parse().expect("parse");
-
-        let findings = crate::lint_selected(&output, src, |rule| rule != "compound-assignment");
+        let findings = lint_where(src, |rule| rule != "compound-assignment");
 
         assert!(findings.is_empty());
     }
@@ -1062,9 +1024,7 @@ var a as Number = 1; // rafiki: ignore[compound-assignment]
         let src = r#"
 var a as Number = 1; // rafiki: ignore[compound-assignment]
 "#;
-        let output = Parser::new(src).parse().expect("parse");
-
-        let findings = crate::lint_selected(&output, src, |rule| rule != unused_ignore::RULE);
+        let findings = lint_where(src, |rule| rule != unused_ignore::RULE);
 
         assert!(findings.is_empty());
     }
@@ -1326,14 +1286,6 @@ function g() {
 "#;
 
         assert!(messages(src, "invalid-directive").is_empty());
-    }
-
-    /// `src` after silencing its first `rule` finding with [`ignore_fix`].
-    fn ignored(src: &str, rule: &str) -> Option<String> {
-        let output = Parser::new(src).parse().expect("parse");
-        let finding = lint(&output, src).into_iter().find(|d| d.rule == rule)?;
-
-        Some(apply_fixes(src, [&ignore_fix(&output, src, &finding)?]))
     }
 
     #[test]
