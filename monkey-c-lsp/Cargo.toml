@@ -13,7 +13,6 @@ monkey-c-config.workspace = true
 monkey-c-linter.workspace = true
 monkey-c-parser.workspace = true
 percent-encoding = "2"
-serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]

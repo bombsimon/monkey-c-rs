@@ -1,35 +1,15 @@
-//! Where the server's settings come from.
-//!
-//! Three layers, lowest priority first: the built-in defaults, the workspace's
-//! `rafiki.toml`, and the `initializationOptions` the client sent. That is the
-//! same precedence the CLI applies to its flags, so a project's `rafiki.toml`
-//! means the same thing whether a file is formatted from an editor or from a
-//! terminal, while a client that deliberately sets a key still wins.
-//!
-//! `initializationOptions` keys are camelCase (`lineWidth`, `alignment`)
-//! to match LSP/JSON convention rather than the file's kebab-case. Unknown keys
-//! are ignored and missing keys fall through, so old and new clients
-//! interoperate.
+//! Where the server's settings come from: the built-in defaults, overlaid by the workspace's
+//! `rafiki.toml`. The client can choose which file through the server's `--config` and
+//! `--no-config` flags, but can't set any setting itself, so formatting on save always agrees with
+//! `rafiki fmt` run on the same project.
 
 use gen_lsp_types::Uri;
-use monkey_c_config::{
-    ConfigSource, FormatConfig, FormatSettings, LintSettings, PathRules, ResolvedConfig,
-};
+use monkey_c_config::{ConfigSource, FormatSettings, LintSettings, PathRules, ResolvedConfig};
 use monkey_c_linter::rules;
-use serde::Deserialize;
 
 use std::path::PathBuf;
 
 use crate::uri;
-
-/// The client's `initializationOptions`, which may set any formatter key.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-struct InitializationOptions {
-    line_width: Option<usize>,
-    alignment: Option<bool>,
-    short_array_element_width: Option<usize>,
-}
 
 /// Settings used throughout one language-server session.
 #[derive(Debug, Default)]
@@ -60,17 +40,6 @@ impl Settings {
     }
 }
 
-impl InitializationOptions {
-    fn to_config(self) -> FormatConfig {
-        FormatConfig {
-            line_width: self.line_width,
-            alignment: self.alignment,
-            short_array_element_width: self.short_array_element_width,
-            ..FormatConfig::default()
-        }
-    }
-}
-
 /// Resolve the settings for a session from the raw `initialize` params. Problems come back as
 /// warnings to show, since a broken `rafiki.toml` shouldn't leave a dead language server.
 pub fn resolve(source: &ConfigSource, params: &serde_json::Value) -> (Settings, Vec<String>) {
@@ -85,14 +54,7 @@ pub fn resolve(source: &ConfigSource, params: &serde_json::Value) -> (Settings, 
         }
     };
 
-    let options: InitializationOptions = params
-        .get("initializationOptions")
-        .and_then(|options| InitializationOptions::deserialize(options).ok())
-        .unwrap_or_default();
-
-    let format = FormatSettings::default()
-        .with_overrides(&resolved.config.format)
-        .with_overrides(&options.to_config());
+    let format = FormatSettings::default().with_overrides(&resolved.config.format);
     let mut lint = LintSettings::default().with_overrides(&resolved.config.lint);
 
     let unknown: Vec<_> = lint
@@ -193,34 +155,6 @@ mod tests {
     }
 
     #[test]
-    fn initialization_options_override_only_named_keys() {
-        let params = json!({
-            "initializationOptions": { "lineWidth": 80 }
-        });
-        let (settings, _) = resolve(&ConfigSource::Defaults, &params);
-
-        assert_eq!(settings.format.line_width, 80);
-        // Unset key keeps its default.
-        assert!(settings.format.alignment);
-    }
-
-    #[test]
-    fn short_array_element_width_is_read_as_camel_case() {
-        let params = json!({ "initializationOptions": { "shortArrayElementWidth": 0 } });
-        let (settings, _) = resolve(&ConfigSource::Defaults, &params);
-
-        assert_eq!(settings.format.short_array_element_width, 0);
-    }
-
-    #[test]
-    fn unknown_options_are_ignored() {
-        let params = json!({ "initializationOptions": { "future": 1, "lineWidth": 90 } });
-        let (settings, _) = resolve(&ConfigSource::Defaults, &params);
-
-        assert_eq!(settings.format.line_width, 90);
-    }
-
-    #[test]
     fn a_pinned_file_supplies_the_file_layer() {
         let (_dir, path) = project("[format]\nline-width = 60\n");
         let (settings, warnings) = resolve(&ConfigSource::File(path), &json!({}));
@@ -236,17 +170,6 @@ mod tests {
         let (settings, _) = resolve(&ConfigSource::File(path), &json!({ "rootUri": null }));
 
         assert_eq!(settings.format.line_width, 24);
-    }
-
-    #[test]
-    fn initialization_options_beat_the_file() {
-        let (_dir, path) = project("[format]\nline-width = 60\nalignment = false\n");
-        let params = json!({ "initializationOptions": { "lineWidth": 120 } });
-        let (settings, _) = resolve(&ConfigSource::File(path), &params);
-
-        assert_eq!(settings.format.line_width, 120);
-        // The file still supplies what the client did not set.
-        assert!(!settings.format.alignment);
     }
 
     #[test]

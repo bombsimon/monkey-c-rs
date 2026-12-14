@@ -26,9 +26,10 @@ same way.
 ## Settings
 
 The server reads the same `rafiki.toml` as the command line, found from the root
-of the workspace your editor opens. Your editor can also send the formatting
-settings as `initializationOptions`, which then override the file. Their names
-are listed under [Settings](../configuration/settings).
+of the workspace your editor opens, so formatting from the editor gives the same
+result as `rafiki fmt`. To use a specific file, or none at all, start it with
+`rafiki server --config path/to/rafiki.toml` or `rafiki server --no-config`.
+Settings can't be sent by the editor.
 
 Settings are read when the server starts, so restart it after changing them.
 
