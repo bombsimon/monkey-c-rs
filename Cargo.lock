@@ -647,7 +647,6 @@ dependencies = [
  "monkey-c-linter",
  "monkey-c-parser",
  "percent-encoding",
- "serde",
  "serde_json",
  "tempfile",
 ]

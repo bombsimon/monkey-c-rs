@@ -22,6 +22,10 @@ exclude = ["bin/**", "vendor/**"]
 so it finds the project's settings from anywhere inside the project. The
 language server looks from the root of the workspace your editor opens.
 
+The search goes all the way up, so a `rafiki.toml` in your home directory acts
+as your own defaults for every project without one. The nearest file is used
+on its own, so a project's file replaces it rather than adding to it.
+
 To use a specific file, or none at all:
 
 ```sh
@@ -35,7 +39,7 @@ A setting can come from three places, and each one overrides the one before it:
 
 1. The default.
 2. `rafiki.toml`.
-3. A flag on the command line, or an option sent by your editor.
+3. A flag on the command line.
 
 Only the settings you actually pass override anything, so `--line-width 80`
 changes the width and keeps the rest of the file. A list given as a flag

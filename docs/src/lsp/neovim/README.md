@@ -14,9 +14,8 @@ vim.lsp.config("rafiki", {
 vim.lsp.enable("rafiki")
 ```
 
-Open a `.mc` file and diagnostics show up as you edit. Settings are best kept in
-the project's `rafiki.toml`, but you can override the formatting ones by adding
-`init_options = { lineWidth = 100 }` to `vim.lsp.config`.
+Open a `.mc` file and diagnostics show up as you edit. Settings are read from the
+project's `rafiki.toml`.
 
 ## Format and fix on save
 

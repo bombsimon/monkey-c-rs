@@ -1,8 +1,7 @@
 # Settings
 
-Each setting lists its default and how to set it outside of `rafiki.toml`. Only
-the formatting settings can be sent by an editor. The rest are read from the
-file.
+Each setting lists its default and the command line flag that overrides it, if
+there is one. Editors only read settings from `rafiki.toml`.
 
 Every setting at its default:
 
@@ -58,7 +57,6 @@ The width the formatter tries to keep lines within. See
 
 - **Default:** `111`
 - **Flag:** `--line-width <COLUMNS>`, or `-l <COLUMNS>`
-- **Editor option:** `lineWidth`
 
 ### `alignment`
 
@@ -67,7 +65,6 @@ columns. See [Column alignment](../../formatter#column-alignment).
 
 - **Default:** `true`
 - **Flag:** `--alignment` or `--no-alignment`
-- **Editor option:** `alignment`
 
 ### `short-array-element-width`
 
@@ -77,7 +74,6 @@ off. See [Filling short arrays](../../formatter#filling-short-arrays).
 
 - **Default:** `8`
 - **Flag:** `--short-array-element-width <COLUMNS>`
-- **Editor option:** `shortArrayElementWidth`
 
 The settings below choose how the formatter spells code, not just how it lays
 it out. Each one rewrites the code into a form that means exactly the same, and

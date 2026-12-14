@@ -81,8 +81,8 @@ impl FormatSettings {
     }
 }
 
-/// The `[format]` table. Also the shape of the CLI's formatting flags and of an
-/// LSP client's `initializationOptions`, so all three overlay identically.
+/// The `[format]` table. Also the shape of the CLI's formatting flags, so both overlay
+/// identically.
 ///
 /// `exclude` only comes from the file, and is read through
 /// [`PathRules`](crate::PathRules) since it depends on where the file is.

@@ -2,9 +2,7 @@
 //! language server.
 //!
 //! Every key is optional so that a value can fall through a precedence chain:
-//! an explicit request (a CLI flag, or an LSP client's
-//! `initializationOptions`) beats the file, and the file beats the built-in
-//! defaults. That is expressed by starting from a resolved `*Settings` value
+//! a CLI flag beats the file, and the file beats the built-in defaults. That is expressed by starting from a resolved `*Settings` value
 //! and overlaying `*Config` layers onto it in increasing order of priority.
 //!
 //! Keys are kebab-case to match `Cargo.toml` and the CLI's own flag spelling,
