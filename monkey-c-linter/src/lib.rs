@@ -229,7 +229,7 @@ mod test_support {
     use monkey_c_parser::ast::{Ast, FunctionDecl, Stmt};
     use monkey_c_parser::parser::Parser;
 
-    use crate::rules::{RuleOptions, unused_ignore};
+    use crate::rules::{RuleOptions, missing_type_annotation, unused_ignore};
     use crate::suppression::ignore_fix;
     use crate::{Diagnostic, apply_fixes, lint_selected};
 
@@ -240,9 +240,14 @@ mod test_support {
         lint_selected(&output, src, &RuleOptions::default(), selected)
     }
 
-    /// The findings of every rule in `src`.
+    /// Every rule but `missing-type-annotation`, which would flag almost every example.
+    pub(crate) fn all_rules(rule: &str) -> bool {
+        rule != missing_type_annotation::RULE
+    }
+
+    /// The findings of [`all_rules`] in `src`.
     pub(crate) fn lint_all(src: &str) -> Vec<Diagnostic> {
-        lint_where(src, |_| true)
+        lint_where(src, all_rules)
     }
 
     /// The findings of `rules` in `src`.

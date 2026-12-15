@@ -139,7 +139,7 @@ mod tests {
         let mut options = RuleOptions::default();
         options.too_many_arguments.max_parameters = 2;
 
-        let published = diagnostics(text, &options, |_| true);
+        let published = diagnostics(text, &options, |rule| rule == "too-many-arguments");
 
         assert_eq!(published.len(), 1);
         assert_eq!(

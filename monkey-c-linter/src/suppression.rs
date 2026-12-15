@@ -1012,7 +1012,7 @@ var a = 1; // rafiki: ignore[compound-assignment]
     #[test]
     fn does_not_report_rules_that_are_not_selected() {
         let src = r#"
-var a = 1; // rafiki: ignore[compound-assignment]
+var a as Number = 1; // rafiki: ignore[compound-assignment]
 "#;
         let findings = lint_where(src, |rule| rule != "compound-assignment");
 
@@ -1022,7 +1022,7 @@ var a = 1; // rafiki: ignore[compound-assignment]
     #[test]
     fn unused_ignore_can_be_turned_off() {
         let src = r#"
-var a = 1; // rafiki: ignore[compound-assignment]
+var a as Number = 1; // rafiki: ignore[compound-assignment]
 "#;
         let findings = lint_where(src, |rule| rule != unused_ignore::RULE);
 

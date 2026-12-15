@@ -96,7 +96,7 @@ mod tests {
 
     use super::{FixStop, MAX_FIX_PASSES, fix_until_stable, settle};
     use crate::rules::RuleOptions;
-    use crate::test_support::lint_all;
+    use crate::test_support::{all_rules, lint_all};
     use crate::{Diagnostic, Fix};
 
     fn fix_all(source: &str) -> super::FixOutcome {
@@ -104,7 +104,7 @@ mod tests {
             source,
             lint_all(source),
             &RuleOptions::default(),
-            |_| true,
+            all_rules,
             |_| true,
         )
     }
@@ -178,7 +178,7 @@ function f(a, b, x) {
             source,
             lint_all(source),
             &RuleOptions::default(),
-            |_| true,
+            all_rules,
             Fix::is_safe,
         );
 
