@@ -19,9 +19,8 @@ doesn't try to replace it. Setup for Neovim is covered in [Neovim](neovim), and
 ## Setting it up
 
 Point your editor at the command `rafiki server` for `.mc` files. The server
-talks over stdio and needs nothing else. There's no packaged extension for
-VS Code yet, but an editor that can start a custom language server works the
-same way.
+talks over stdio and needs nothing else, so any editor that can start a custom
+language server works.
 
 ## Settings
 

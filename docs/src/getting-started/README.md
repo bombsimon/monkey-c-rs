@@ -66,7 +66,7 @@ to the root of the project:
 line-width = 100
 
 [lint]
-disable = ["one-class-per-file"]
+disable = ["too-many-arguments"]
 ```
 
 The file is read by both the command line and the editor, so they always agree.

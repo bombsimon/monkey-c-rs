@@ -120,9 +120,8 @@ pub fn format_aligned(src: &str) -> String {
     run(src, Formatter::new().with_alignment(true))
 }
 
-/// The tokens of `src`, comments included, with the one rewrite the formatter makes on purpose
-/// applied: `new Foo` gets its `()`. Comments are compared by their words, since re-indenting a
-/// block comment and trimming the end of a line comment are expected.
+/// The tokens of `src`, comments included. Comments are compared by their words, since
+/// re-indenting a block comment and trimming the end of a line comment are expected.
 fn tokens(src: &str) -> Vec<token::Type> {
     let mut lexer = Lexer::new(src);
     let mut tokens = Vec::new();
@@ -137,58 +136,9 @@ fn tokens(src: &str) -> Vec<token::Type> {
         }
     }
 
-    with_constructor_parens(tokens)
+    tokens
 }
 
 fn words(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
-fn is_comment(token: &token::Type) -> bool {
-    matches!(
-        token,
-        token::Type::Comment(_) | token::Type::BlockComment(_)
-    )
-}
-
-fn with_constructor_parens(tokens: Vec<token::Type>) -> Vec<token::Type> {
-    let mut result = Vec::with_capacity(tokens.len());
-    let mut tokens = tokens.into_iter().peekable();
-    while let Some(token) = tokens.next() {
-        let is_new = token == token::Type::New;
-        result.push(token);
-
-        if !is_new {
-            continue;
-        }
-
-        while let Some(comment) = tokens.next_if(is_comment) {
-            result.push(comment);
-        }
-
-        if !matches!(tokens.peek(), Some(token::Type::Identifier(_))) {
-            continue;
-        }
-
-        while let Some(path) =
-            tokens.next_if(|t| matches!(t, token::Type::Identifier(_) | token::Type::Dot))
-        {
-            result.push(path);
-        }
-
-        // Comments between the class and `(` stay there, so look past them for the `(`.
-        let rest: Vec<token::Type> = tokens.by_ref().collect();
-        let opens_args = rest
-            .iter()
-            .find(|t| !is_comment(t))
-            .is_some_and(|t| *t == token::Type::LParen);
-        if !opens_args {
-            result.extend([token::Type::LParen, token::Type::RParen]);
-        }
-
-        result.extend(with_constructor_parens(rest));
-        break;
-    }
-
-    result
 }

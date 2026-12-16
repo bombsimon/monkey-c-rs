@@ -10,7 +10,7 @@ line-width = 111
 alignment = true
 
 [lint]
-disable = ["one-class-per-file"]
+disable = ["too-many-arguments"]
 
 [files]
 exclude = ["bin/**", "vendor/**"]
@@ -44,7 +44,7 @@ A setting can come from three places, and each one overrides the one before it:
 Only the settings you actually pass override anything, so `--line-width 80`
 changes the width and keeps the rest of the file. A list given as a flag
 replaces the list from the file instead of adding to it, so
-`--disable naming-convention` disables exactly that one rule.
+`--disable too-many-arguments` disables exactly that one rule.
 
 ## Mistakes in the file
 

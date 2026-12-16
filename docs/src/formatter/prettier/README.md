@@ -70,17 +70,16 @@ var settings = {
 
 ## Parentheses
 
-Prettier rewrites parentheses: it drops the ones precedence makes redundant and
-adds some for clarity. `rafiki` drops the ones that [can't change how the code
-reads][parens], but never adds any.
+Both formatters drop the parentheses precedence makes redundant and add some
+for clarity, like around `/` and `*` mixed together. [`parens`][parens] lists
+where `rafiki` adds and drops them. Prettier also wraps a number in parentheses
+before a method call, which `rafiki` doesn't.
 
 ```monkey-c
 // rafiki
-var width = (percent / 100f * total).toLong();
 var scaled = 10 / 360.toFloat();
 
 // Prettier
-var width = ((percent / 100f) * total).toLong();
 var scaled = 10 / (360).toFloat();
 ```
 

@@ -13,6 +13,7 @@ just clippy   # lint, with warnings as errors
 just format   # format the code
 just doc      # build the API docs, with warnings as errors
 just docs     # build the book and check its links
+just bench    # run the benchmarks, needs an installed SDK
 ```
 
 Parts of the docs are generated from the code, like the table of lint rules.
@@ -38,13 +39,16 @@ CI does.
 | `monkey-c-config`    | The `rafiki.toml` format                           |
 | `monkey-c-coverage`  | The source rewriting behind `rafiki coverage`      |
 | `monkey-c-jungle`    | A parser and printer for jungle files              |
+| `monkey-c-bench`     | Benchmarks on the SDK samples, never published     |
 
 ## Adding a lint rule
 
-1. Add a module under `monkey-c-linter/src/rules` with a `check_expr` or
-   `check_stmt` function that returns a `Diagnostic`, and a fix if one is safe.
+1. Add a module under `monkey-c-linter/src/rules` with a `check_*` function for
+   the node it looks at, like `check_expr` or `check_function`, that returns its
+   findings, each with a fix if there is one.
 2. Call it from the matching `dispatch_*` function in `visit.rs`.
-3. Add it to `rules::ALL` with a one-line summary and whether it has a fix.
+3. Add it to `rules::ALL` with a one-line summary, whether it has a fix and
+   whether it's on by default.
    The command line and the [Rules](../linter/rules) table are built from it.
 4. Add tests next to the rule for what it flags and what it leaves alone.
 5. Add a page at `docs/src/linter/rules/<name>/README.md`, list it in
