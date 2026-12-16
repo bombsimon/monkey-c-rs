@@ -35,7 +35,7 @@ exclude = []
 unsafe-fixes = false
 
 [lint.per-file-ignores]
-# "tests/**" = ["naming-convention"]
+# "tests/**" = ["unused-private-function"]
 
 [lint.complex-function]
 max-complexity = 10
@@ -305,8 +305,8 @@ rules. Uses the same globs as `exclude`, relative to `rafiki.toml`.
 
 ```toml
 [lint.per-file-ignores]
-"tests/**" = ["naming-convention"]
-"source/Strings.mc" = ["one-class-per-file", "naming-convention"]
+"tests/**" = ["unused-private-function"]
+"source/Legacy.mc" = ["unused-variable", "too-many-arguments"]
 ```
 
 - **Default:** `{}`

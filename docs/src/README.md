@@ -31,11 +31,6 @@ The tools are usable today, but nothing is stable yet. Output and settings can
 still change between versions, so pin the version you install. See
 [Getting started](getting-started) for how.
 
-Some things aren't supported yet:
-
-- A VS Code extension. Until there is one, the language server works with any
-  editor that can start a custom server. See [Editor integration](lsp).
-
 ## Feedback
 
 Bug reports and ideas are welcome, whether it's a formatting choice you

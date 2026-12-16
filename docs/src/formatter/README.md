@@ -18,10 +18,7 @@ code does. Changes that could, or that change the shape of the code like merging
 two `if`s, are left to the [linter][linter], where they can be reviewed on their
 own.
 
-Two more changes are always made:
-
-- `new Foo` gets an empty argument list and becomes `new Foo()`.
-- Extra semicolons are dropped, so `var x = 1;;` becomes `var x = 1;`.
+Extra semicolons are always dropped, so `var x = 1;;` becomes `var x = 1;`.
 
 ## Rewrites
 

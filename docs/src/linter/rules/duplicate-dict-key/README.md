@@ -17,8 +17,8 @@ to each other.
 
 - Different spellings of the same value, like `1` and `0x1`, or `KEY_UP` and
   `Ui.KEY_UP`, since constants aren't resolved.
-- Keys with a function call, `new`, an assignment or `++` / `--`, since those
-  can give a different value each time.
+- Keys with a function call or `new`, since those can give a different value
+  each time.
 - Array and dictionary literals as keys, since each one is a new object and so
   a different key.
 - The same key in two different dictionaries, including one nested in the
