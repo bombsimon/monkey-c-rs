@@ -75,6 +75,7 @@ hand, the goal is to avoid slop.
 In addition to this project I'm also working on other projects to improve the
 developer experience for Garmin Connect IQ development.
 
+- [rafiki-vscode] - Source code for VS Code plugin
 - [garmin-monkeyc.nvim] - A Neovim port of the VS Code Connect IQ plugin
 - [tree-sitter-monkey-c] - Tree-sitter implementation for Monkey C
 - [awesome-garmin] - An awesome list of Garmin applications and tools for Garmin
@@ -87,6 +88,7 @@ This repository is licensed under the [MIT License][license].
 [Monkey C]: https://developer.garmin.com/connect-iq/monkey-c/
 [awesome-garmin]: https://github.com/bombsimon/awesome-garmin
 [documentation]: https://bombsimon.github.io/monkey-c-rs
+[rafiki-vscode]: https://github.com/bombsimon/rafiki-vscode
 [releases]: https://github.com/bombsimon/monkey-c-rs/releases
 [garmin-monkeyc.nvim]: https://github.com/bombsimon/garmin-monkeyc.nvim
 [issue]: https://github.com/bombsimon/monkey-c-rs/issues/new
