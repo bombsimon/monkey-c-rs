@@ -45,6 +45,9 @@ Archives for each platform are on the [releases] page. To build from source:
 cargo install --git https://github.com/bombsimon/monkey-c-rs rafiki --tag <version>
 ```
 
+In VS Code, install the extension from the [Visual Studio Marketplace] or
+[Open VSX]. It downloads and updates `rafiki` by itself.
+
 ## Usage
 
 ```sh
@@ -85,6 +88,8 @@ This repository is licensed under the [MIT License][license].
 
 [Configuration]: https://bombsimon.github.io/monkey-c-rs/configuration/
 [Monkey C]: https://developer.garmin.com/connect-iq/monkey-c/
+[Open VSX]: https://open-vsx.org/extension/ssawert/rafiki
+[Visual Studio Marketplace]: https://marketplace.visualstudio.com/items?itemName=ssawert.rafiki
 [awesome-garmin]: https://github.com/bombsimon/awesome-garmin
 [documentation]: https://bombsimon.github.io/monkey-c-rs
 [releases]: https://github.com/bombsimon/monkey-c-rs/releases
