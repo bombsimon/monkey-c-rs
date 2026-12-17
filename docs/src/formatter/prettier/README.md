@@ -6,6 +6,11 @@ doesn't aim to reproduce it line for line, and it has no flags to emulate it.
 This page lists the differences currently known and why they exist. It isn't
 complete, and entries may change as either formatter evolves.
 
+In VS Code the plugin comes with the [Prettier Monkey C][prettier-extension]
+extension, which can stay installed for its optimizer next to `rafiki`. See
+[Using it with Prettier Monkey C](../../lsp/vscode#using-it-with-prettier-monkey-c)
+for how to pick the formatter.
+
 The examples compare the output of both at a line width of 80 with alignment
 disabled.
 
@@ -436,6 +441,7 @@ var b = 2;
 [short-array-element-width]: ../../configuration/settings#short-array-element-width
 [comments]: ..#comments
 [magic-trailing-comma]: ..#the-magic-trailing-comma
+[prettier-extension]: https://marketplace.visualstudio.com/items?itemName=markw65.prettier-extension-monkeyc
 [prettier-plugin-monkeyc]: https://github.com/markw65/prettier-plugin-monkeyc
 [parens]: ../../configuration/settings#parens
 [numbers]: ../../configuration/settings#formatnumbers

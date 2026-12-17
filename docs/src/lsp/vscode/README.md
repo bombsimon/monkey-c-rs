@@ -12,6 +12,24 @@ added to your `PATH`. To use a `rafiki` you installed yourself, set
 It's meant to run next to [Garmin's Monkey C extension][garmin], which provides
 syntax highlighting, building and code navigation.
 
+## Using it with Prettier Monkey C
+
+[Prettier Monkey C][prettier-extension] also formats `.mc` files, with the
+[Prettier plugin][prettier-plugin] behind it. If you keep it installed for its
+optimizer, analysis or other features, set `rafiki` as the formatter for
+Monkey C so the two don't compete:
+
+```jsonc
+"[monkeyc]": {
+  "editor.defaultFormatter": "ssawert.rafiki"
+}
+```
+
+The extension sets this default itself, but a formatter you or the project chose
+in your settings takes precedence over it. Prettier Monkey C's other features
+keep working. See [Differences from Prettier](../../formatter/prettier) for how
+the output differs.
+
 ## Format and fix on save
 
 The extension makes itself the default formatter for Monkey C, but formatting
@@ -46,4 +64,6 @@ The [extension's README][readme] covers the rest.
 [garmin]: https://marketplace.visualstudio.com/items?itemName=garmin.monkey-c
 [marketplace]: https://marketplace.visualstudio.com/items?itemName=ssawert.rafiki
 [open-vsx]: https://open-vsx.org/extension/ssawert/rafiki
+[prettier-extension]: https://marketplace.visualstudio.com/items?itemName=markw65.prettier-extension-monkeyc
+[prettier-plugin]: https://github.com/markw65/prettier-plugin-monkeyc
 [readme]: https://github.com/bombsimon/rafiki-vscode#readme
