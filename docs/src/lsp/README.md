@@ -13,14 +13,17 @@ protocol can use the formatter and linter while you work. It gives you:
 
 The server is meant to run next to the language server that comes with the
 Connect IQ SDK, which handles code navigation like going to a definition. It
-doesn't try to replace it. Setup for Neovim is covered in [Neovim](neovim), and
-[garmin-monkeyc.nvim] shows how to run both servers together.
+doesn't try to replace it.
 
 ## Setting it up
 
-Point your editor at the command `rafiki server` for `.mc` files. The server
-talks over stdio and needs nothing else, so any editor that can start a custom
-language server works.
+For VS Code, install the [extension](vscode), which also installs and updates
+`rafiki` for you. Setup for Neovim is covered in [Neovim](neovim), and
+[garmin-monkeyc.nvim] shows how to run both servers together.
+
+In any other editor, point it at the command `rafiki server` for `.mc` files.
+The server talks over stdio and needs nothing else, so any editor that can start
+a custom language server works.
 
 ## Settings
 

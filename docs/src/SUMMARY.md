@@ -39,6 +39,7 @@
     - [unused-using](linter/rules/unused-using/README.md)
     - [unused-variable](linter/rules/unused-variable/README.md)
 - [Editor integration](lsp/README.md)
+  - [VS Code](lsp/vscode/README.md)
   - [Neovim](lsp/neovim/README.md)
 - [Test coverage](coverage/README.md)
   - [How it works](coverage/how-it-works/README.md)

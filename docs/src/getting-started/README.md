@@ -75,8 +75,9 @@ All settings are listed under [Configuration](../configuration).
 ## Set up your editor
 
 `rafiki server` runs a language server, so your editor can show lint findings
-as you type and format files when you save them. See
-[Editor integration](../lsp) for how to set it up.
+as you type and format files when you save them. In VS Code, install the
+[rafiki extension](../lsp/vscode). See [Editor integration](../lsp) for other
+editors.
 
 ## Run it in CI
 
