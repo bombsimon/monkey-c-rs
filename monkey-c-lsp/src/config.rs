@@ -60,17 +60,17 @@ pub fn resolve(source: &ConfigSource, params: &serde_json::Value) -> (Settings, 
     let unknown: Vec<_> = lint
         .named_rules()
         .chain(resolved.config.lint.per_file_rules())
-        .filter(|name| !rules::exists(name))
+        .filter(|name| !rules::exists_or_is_group(name))
         .map(str::to_string)
         .collect();
     // Only the unknown names are dropped, so one typo doesn't turn back on every rule the
     // project disabled.
     if !unknown.is_empty() {
         warnings.push(format!(
-            "unknown lint rules in rafiki.toml: {}",
+            "unknown lint rules or groups in rafiki.toml: {}",
             unknown.join(", ")
         ));
-        lint.retain_rules(rules::exists);
+        lint.retain_rules(rules::exists_or_is_group);
 
         for listed in resolved
             .config
@@ -79,7 +79,7 @@ pub fn resolve(source: &ConfigSource, params: &serde_json::Value) -> (Settings, 
             .iter_mut()
             .flat_map(|map| map.values_mut())
         {
-            listed.retain(|name| rules::exists(name));
+            listed.retain(|name| rules::exists_or_is_group(name));
         }
     }
 
@@ -221,6 +221,26 @@ disable = ["compound-assignment"]
         assert_eq!(warnings.len(), 1);
         assert!(!settings.lint.selects("compound-assignment"));
         assert!(!test_file("bool-comparison"));
+    }
+
+    #[test]
+    fn groups_are_loaded_from_the_file() {
+        let (dir, _path) = project(
+            r#"
+[lint]
+extend-enable = ["pedantic"]
+
+[lint.per-file-ignores]
+"tests/**" = ["style"]
+"#,
+        );
+        let (settings, warnings) = resolve(&ConfigSource::Discover, &params_rooted_at(dir.path()));
+        let test_file = settings.rule_filter(&uri(&dir.path().join("tests/A.mc")));
+
+        assert!(warnings.is_empty(), "{warnings:?}");
+        assert!(settings.lint.selects("naming-convention"));
+        assert!(!test_file("bool-comparison"));
+        assert!(test_file("naming-convention"));
     }
 
     fn uri(path: &std::path::Path) -> Uri {

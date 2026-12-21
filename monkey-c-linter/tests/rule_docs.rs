@@ -70,7 +70,7 @@ fn markdown_table<const COLUMNS: usize>(
 }
 
 fn rules_table() -> String {
-    let rows: Vec<[String; 4]> = rules::ALL
+    let rows: Vec<[String; 5]> = rules::ALL
         .iter()
         .map(|rule| {
             [
@@ -78,12 +78,13 @@ fn rules_table() -> String {
                 // A bare `|` would end the cell, even inside backticks.
                 rule.summary.replace('|', "\\|"),
                 fix_label(rule.fix).to_string(),
-                default_label(rule.enabled_by_default).to_string(),
+                format!("`{}`", rule.group.name()),
+                default_label(rule.group.enabled_by_default()).to_string(),
             ]
         })
         .collect();
 
-    markdown_table(["Rule", "Flags", "Fix", "Default"], &rows)
+    markdown_table(["Rule", "Flags", "Fix", "Group", "Default"], &rows)
 }
 
 #[test]

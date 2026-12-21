@@ -19,6 +19,19 @@ body:
       description: One line for the rules table and `--list-rules`
     validations:
       required: true
+  - type: dropdown
+    id: group
+    attributes:
+      label: Group
+      description: Only `pedantic` rules are off by default
+      options:
+        - correctness
+        - suspicious
+        - style
+        - complexity
+        - pedantic
+    validations:
+      required: true
   - type: textarea
     id: why
     attributes:

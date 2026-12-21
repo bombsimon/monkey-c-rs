@@ -3,8 +3,9 @@
 Flags names that don't follow Garmin's
 [Monkey C coding conventions][conventions].
 
-This rule is off by default, since most projects pick their own names, like an
-`m` prefix for members, and would get a finding on almost every declaration.
+This rule is in the [`pedantic`](../../../linter#groups) group, which is off by
+default, since most projects pick their own names, like an `m` prefix for
+members, and would get a finding on almost every declaration.
 Turn it on with
 [`extend-enable`](../../../configuration/settings#extend-enable).
 
