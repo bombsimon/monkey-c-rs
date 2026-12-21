@@ -261,8 +261,8 @@ names run.
 
 ### `extend-enable`
 
-Rules to run on top of `enable`, like the `pedantic` ones that are off by
-default. `"all"` turns on every rule.
+Rules to run on top of `enable`, like the `pedantic` or `beta` ones that
+are off by default. `"all"` turns on every rule.
 
 ```toml
 [lint]
