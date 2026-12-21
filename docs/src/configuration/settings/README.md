@@ -242,6 +242,10 @@ are often there on purpose, like lining up a table of values by precision.
 
 ## `[lint]`
 
+`enable`, `extend-enable`, `disable` and `per-file-ignores` take rules and
+[groups](../../linter#groups) of rules, like `"pedantic"`. A rule wins over its
+group, and a group over `"all"`.
+
 ### `enable`
 
 Rules to run. When the list is empty the rules that are on by default run,
@@ -257,12 +261,12 @@ names run.
 
 ### `extend-enable`
 
-Rules to run on top of `enable`, like a rule that's off by default. `"all"`
-turns on every rule.
+Rules to run on top of `enable`, like the `pedantic` ones that are off by
+default. `"all"` turns on every rule.
 
 ```toml
 [lint]
-extend-enable = ["some-opt-in-rule"]
+extend-enable = ["pedantic"]
 ```
 
 - **Default:** `[]`
@@ -272,13 +276,14 @@ The flag adds to the file's list instead of replacing it.
 
 ### `disable`
 
-Rules to turn off. A rule listed in `disable` is turned off even when `enable`
-or `extend-enable` also lists it.
+Rules to turn off. A name listed in `disable` is turned off even when `enable`
+or `extend-enable` also lists it. Disabling a group keeps the rules in it that
+are enabled by their own name.
 
 - **Default:** `[]`
 - **Flag:** `--disable <RULE>`, comma separated or repeated
 
-A rule name that doesn't exist is an error. Otherwise a typo in `enable` would
+A rule or group that doesn't exist is an error. Otherwise a typo in `enable` would
 turn every rule off and look like a clean run.
 
 ### `unsafe-fixes`
@@ -301,7 +306,8 @@ fixtures that are still formatted. Uses the same globs, relative to
 ### `per-file-ignores`
 
 Rules to turn off for some paths only, as a table from a glob to a list of
-rules. Uses the same globs as `exclude`, relative to `rafiki.toml`.
+rules. Uses the same globs as `exclude`, relative to `rafiki.toml`. A group turns
+off all of its rules for those paths, including ones enabled by name.
 
 ```toml
 [lint.per-file-ignores]

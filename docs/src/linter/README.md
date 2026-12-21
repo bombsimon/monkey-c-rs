@@ -60,9 +60,7 @@ never when fixing the whole file.
 
 ## Choosing rules
 
-Most rules run by default. Some are too noisy to impose on every project, so
-they're off until asked for, which the [rules table](rules) and
-`rafiki lint --list-rules` point out. To turn one of those on, use
+Most rules run by default. To turn more of them on, use
 [`extend-enable`](../configuration/settings#extend-enable). To turn rules off,
 or to run only a few, use [`enable` and `disable`](../configuration/settings#lint)
 in `rafiki.toml` or the matching flags. `enable = ["all"]` runs every rule.
@@ -72,6 +70,38 @@ rafiki lint --extend-enable naming-convention
 rafiki lint --disable too-many-arguments
 rafiki lint --list-rules
 ```
+
+### Groups
+
+Every rule belongs to one group, and a group's name works anywhere a rule's does
+in the settings and flags:
+
+| Group         | What its rules find                                    | Default |
+| ------------- | ------------------------------------------------------ | ------- |
+| `correctness` | Code that's almost certainly wrong                     | On      |
+| `suspicious`  | Code that's likely a mistake, or left behind by one    | On      |
+| `style`       | Code with a more common way to write it                | On      |
+| `complexity`  | Code that's more complicated than it has to be         | On      |
+| `pedantic`    | Opinionated or noisy rules, not for every project      | Off     |
+
+To get the opinionated rules too, except for one you disagree with:
+
+```toml
+[lint]
+extend-enable = ["pedantic"]
+disable = ["one-class-per-file"]
+```
+
+Or to only look for real bugs:
+
+```sh
+rafiki lint --enable correctness,suspicious
+```
+
+The most specific name wins, so a rule beats its group and a group beats `all`,
+whichever list they're in. When the same name is both enabled and disabled, it's
+disabled. The [rules table](rules) and `rafiki lint --list-rules` show which
+group each rule is in. A rule added in a later version follows its group.
 
 ## Suppressing findings
 

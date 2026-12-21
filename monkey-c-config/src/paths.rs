@@ -1,4 +1,5 @@
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
+use monkey_c_linter::rules;
 
 use std::fs;
 use std::path::{self, Component, Path, PathBuf};
@@ -159,7 +160,7 @@ pub struct PathRules {
     files_exclude: PathMatcher,
     format_exclude: PathMatcher,
     lint_exclude: PathMatcher,
-    per_file_ignores: Vec<(PathMatcher, Vec<String>)>,
+    per_file_ignores: Vec<(PathMatcher, Vec<&'static str>)>,
 }
 
 /// `exclude_flags` are the `--exclude` globs from the command line. When there are any, they
@@ -215,11 +216,17 @@ impl PathRules {
             .per_file_ignores
             .iter()
             .flatten()
-            .map(|(pattern, rules)| {
+            .map(|(pattern, names)| {
                 let pattern = std::slice::from_ref(pattern);
                 let matcher = matcher(&directory, pattern, "lint.per-file-ignores", file);
 
-                (matcher, rules.clone())
+                let ignored = names
+                    .iter()
+                    .flat_map(|name| rules::matching(name))
+                    .map(|rule| rule.name)
+                    .collect();
+
+                (matcher, ignored)
             })
             .collect();
 
@@ -246,13 +253,13 @@ impl PathRules {
     }
 
     /// The rules `[lint.per-file-ignores]` turns off for the file at `path`.
-    pub fn ignored_rules(&self, path: &Path) -> Vec<&str> {
+    pub fn ignored_rules(&self, path: &Path) -> Vec<&'static str> {
         let path = normalize(path);
 
         self.per_file_ignores
             .iter()
             .filter(|(matcher, _)| matcher.matches(&path, false))
-            .flat_map(|(_, rules)| rules.iter().map(String::as_str))
+            .flat_map(|(_, rules)| rules.iter().copied())
             .collect()
     }
 }
@@ -437,6 +444,20 @@ exclude = ["tests/**"]
             rules
                 .ignored_rules(Path::new("/project/src/A.mc"))
                 .is_empty()
+        );
+    }
+
+    #[test]
+    fn per_file_ignores_expand_groups() {
+        let rules = rules("[lint.per-file-ignores]\n\"tests/**\" = [\"pedantic\"]\n");
+
+        assert_eq!(
+            rules.ignored_rules(Path::new("/project/tests/A.mc")),
+            vec![
+                "complex-function",
+                "naming-convention",
+                "one-class-per-file"
+            ]
         );
     }
 

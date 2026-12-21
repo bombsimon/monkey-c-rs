@@ -3,8 +3,9 @@
 Flags a file with more than one class, following Garmin's
 [Monkey C coding conventions][conventions].
 
-This rule is off by default, since keeping a view and its delegate in one file
-is common, even in Garmin's own samples. Turn it on with
+This rule is in the [`pedantic`](../../../linter#groups) group, which is off by
+default, since keeping a view and its delegate in one file is common, even in
+Garmin's own samples. Turn it on with
 [`extend-enable`](../../../configuration/settings#extend-enable).
 
 ## Why

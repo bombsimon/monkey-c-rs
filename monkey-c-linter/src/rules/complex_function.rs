@@ -247,6 +247,6 @@ mod tests {
     fn is_off_by_default() {
         let rule = crate::rules::find(RULE).expect("listed");
 
-        assert!(!rule.enabled_by_default);
+        assert!(!rule.group.enabled_by_default());
     }
 }

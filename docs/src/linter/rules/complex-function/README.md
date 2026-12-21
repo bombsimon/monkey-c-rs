@@ -4,8 +4,9 @@ Flags a function with a
 [cyclomatic complexity](https://en.wikipedia.org/wiki/Cyclomatic_complexity)
 over 10, or the limit you set.
 
-This rule is off by default, since it's a hint to split a function up rather
-than a bug. Turn it on with
+This rule is in the [`pedantic`](../../../linter#groups) group, which is off by
+default, since it's a hint to split a function up rather than a bug. Turn it on
+with
 [`extend-enable`](../../../configuration/settings#extend-enable).
 
 ## Why

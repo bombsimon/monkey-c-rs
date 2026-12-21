@@ -48,7 +48,7 @@ CI does.
    findings, each with a fix if there is one.
 2. Call it from the matching `dispatch_*` function in `visit.rs`.
 3. Add it to `rules::ALL` with a one-line summary, whether it has a fix and
-   whether it's on by default.
+   its [group](../linter#groups), which decides if it's on by default.
    The command line and the [Rules](../linter/rules) table are built from it.
 4. Add tests next to the rule for what it flags and what it leaves alone.
 5. Add a page at `docs/src/linter/rules/<name>/README.md`, list it in

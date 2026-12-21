@@ -16,9 +16,7 @@ use crate::settings;
 
 pub fn run(global: &GlobalArgs, args: &LintArgs) -> io::Result<bool> {
     if args.list_rules {
-        for rule in rules::ALL {
-            println!("{}", rules::listing(rule));
-        }
+        print!("{}", rules::listing());
 
         return Ok(true);
     }
@@ -57,24 +55,25 @@ pub fn run(global: &GlobalArgs, args: &LintArgs) -> io::Result<bool> {
     })
 }
 
-/// Reject rule names no rule answers to. A misspelling in `enable` would
+/// Reject names no rule or group answers to. A misspelling in `enable` would
 /// otherwise silence every rule and look like a clean run.
 fn validate_rule_names<'a>(names: impl Iterator<Item = &'a str>) -> io::Result<()> {
-    let unknown: Vec<&str> = names.filter(|name| !rules::exists(name)).collect();
+    let unknown: Vec<&str> = names
+        .filter(|name| !rules::exists_or_is_group(name))
+        .collect();
 
     if unknown.is_empty() {
         return Ok(());
     }
 
     let mut message = format!(
-        "unknown lint rule{}: {}",
+        "unknown lint rule{} or group{}: {}",
+        plural(unknown.len()),
         plural(unknown.len()),
         unknown.join(", ")
     );
-    message.push_str("\n\nAvailable rules:\n");
-    for rule in rules::ALL {
-        message.push_str(&format!("  {}\n", rules::listing(rule)));
-    }
+    message.push_str("\n\nAvailable rules by group:\n\n");
+    message.push_str(&rules::listing());
 
     Err(io::Error::new(io::ErrorKind::InvalidInput, message))
 }
@@ -271,6 +270,12 @@ mod tests {
         validate_rule_names(settings(&["all"], &[]).named_rules()).expect("all enables every rule");
         validate_rule_names(settings(&[], &["all"]).named_rules())
             .expect_err("all is not a rule to disable");
+    }
+
+    #[test]
+    fn groups_validate_in_every_list() {
+        validate_rule_names(settings(&["pedantic"], &["style"]).named_rules())
+            .expect("groups are accepted");
     }
 
     #[test]

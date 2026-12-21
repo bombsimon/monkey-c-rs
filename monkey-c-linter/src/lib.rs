@@ -14,8 +14,8 @@
 //! 3. List the rule in [`rules::ALL`], and give it a page under `docs/src/linter/rules` linked
 //!    from `SUMMARY.md`. Run `just update-docs` to refresh the rules table. Mark a fix that
 //!    changes what the code does with [`Fix::into_unsafe`], and the rule as
-//!    [`rules::FixAvailability::Unsafe`]. Turn the rule off by default if it's too noisy for
-//!    every project, so it only runs through `extend-enable`.
+//!    [`rules::FixAvailability::Unsafe`]. Put a rule that's too noisy or opinionated for every
+//!    project in [`rules::Group::Pedantic`], so it only runs when asked for.
 //!
 //! Findings silenced by a `rafiki: ignore` comment are dropped by [`lint`], so a rule never has to
 //! look at comments for that.

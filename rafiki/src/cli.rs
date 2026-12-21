@@ -134,22 +134,22 @@ pub struct LintArgs {
     #[arg(long, overrides_with = "unsafe_fixes")]
     pub no_unsafe_fixes: bool,
 
-    /// Only run these rules, as a comma-separated list. Repeatable. `all` runs
-    /// every rule, including the ones that are off by default.
+    /// Only run these rules or groups, as a comma-separated list. Repeatable.
+    /// `all` runs every rule, including the ones that are off by default.
     #[arg(long, value_delimiter = ',', value_name = "RULE")]
     pub enable: Vec<String>,
 
-    /// Run these rules on top of the enabled ones, as a comma-separated list.
-    /// Repeatable.
+    /// Run these rules or groups on top of the enabled ones, like `pedantic`, as
+    /// a comma-separated list. Repeatable.
     #[arg(long, value_delimiter = ',', value_name = "RULE")]
     pub extend_enable: Vec<String>,
 
-    /// Silence these rules, as a comma-separated list. Repeatable. A rule in
-    /// both lists is silenced.
+    /// Silence these rules or groups, as a comma-separated list. Repeatable. A
+    /// name in both lists is silenced, and a rule wins over its group.
     #[arg(long, value_delimiter = ',', value_name = "RULE")]
     pub disable: Vec<String>,
 
-    /// List every available rule and exit.
+    /// List every available rule by group and exit.
     #[arg(long)]
     pub list_rules: bool,
 
@@ -166,19 +166,14 @@ impl LintArgs {
     }
 }
 
-/// The `Available rules:` block appended to `lint --help`, built from the single
+/// The available rules appended to `lint --help`, built from the single
 /// source of truth in [`monkey_c_linter::rules::ALL`] so it cannot list a rule
 /// that does not exist.
 fn available_rules_help() -> String {
-    let mut help = String::from("Available rules:\n");
-
-    for rule in monkey_c_linter::rules::ALL {
-        help.push_str("  ");
-        help.push_str(&monkey_c_linter::rules::listing(rule));
-        help.push('\n');
-    }
-
-    help
+    format!(
+        "Available rules by group:\n\n{}",
+        monkey_c_linter::rules::listing()
+    )
 }
 
 /// The `[format]` keys as flags.

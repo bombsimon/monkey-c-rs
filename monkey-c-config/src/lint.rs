@@ -1,4 +1,4 @@
-use monkey_c_linter::rules::{self, RuleOptions};
+use monkey_c_linter::rules::{self, Group, RuleOptions};
 use serde::Deserialize;
 
 use std::collections::BTreeMap;
@@ -8,7 +8,10 @@ pub const ALL_RULES: &str = "all";
 
 /// Which lint rules run and which fixes apply, resolved. An empty `enable` means the rules that
 /// are on by default, a non-empty one is an allowlist. `extend-enable` adds to either, and
-/// `disable` always subtracts, so a rule named in both is silenced.
+/// `disable` subtracts, so a name in both is silenced.
+///
+/// Each list takes rules and [`Group`]s. The most specific name decides, so a rule can be kept from
+/// a disabled group or left out of an enabled one.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LintSettings {
     pub enable: Vec<String>,
@@ -63,25 +66,30 @@ impl LintSettings {
 
     /// Whether `rule` runs under these settings.
     pub fn selects(&self, rule: &str) -> bool {
-        let enabled_by_default = rules::find(rule).is_some_and(|rule| rule.enabled_by_default);
-
-        self.selects_with_default(rule, enabled_by_default)
+        rules::find(rule).is_some_and(|rule| self.selects_in_group(rule.name, rule.group))
     }
 
-    fn selects_with_default(&self, rule: &str, enabled_by_default: bool) -> bool {
-        let names = |list: &[String]| list.iter().any(|name| name == rule || name == ALL_RULES);
+    fn selects_in_group(&self, rule: &str, group: Group) -> bool {
+        let selected_by_default = self.enable.is_empty() && group.enabled_by_default();
 
-        let enabled = if self.enable.is_empty() {
-            enabled_by_default
-        } else {
-            names(&self.enable)
-        };
-        let disabled = self.disable.iter().any(|name| name == rule);
-
-        (enabled || names(&self.extend_enable)) && !disabled
+        self.selection_of(rule)
+            .or_else(|| self.selection_of(group.name()))
+            .or_else(|| self.selection_of(ALL_RULES))
+            .unwrap_or(selected_by_default)
     }
 
-    /// Every rule name mentioned, for validation against the linter's real rule
+    /// Whether the lists turn exactly `name` on or off, or `None` when none of them has it.
+    fn selection_of(&self, name: &str) -> Option<bool> {
+        let lists = |list: &[String]| list.iter().any(|listed| listed == name);
+
+        if lists(&self.disable) {
+            return Some(false);
+        }
+
+        (lists(&self.enable) || lists(&self.extend_enable)).then_some(true)
+    }
+
+    /// Every rule and group name mentioned, for validation against the linter's real rule
     /// list — a misspelled name in `enable` would otherwise silently silence
     /// every rule. [`ALL_RULES`] is left out where it's allowed.
     pub fn named_rules(&self) -> impl Iterator<Item = &str> {
@@ -93,7 +101,7 @@ impl LintSettings {
             .chain(self.disable.iter().map(String::as_str))
     }
 
-    /// Drop the rule names `keep` rejects, leaving [`ALL_RULES`] where it's allowed.
+    /// Drop the rule and group names `keep` rejects, leaving [`ALL_RULES`] where it's allowed.
     pub fn retain_rules(&mut self, keep: impl Fn(&str) -> bool) {
         let keep_enabled = |name: &String| name == ALL_RULES || keep(name);
 
@@ -135,7 +143,7 @@ pub struct ComplexFunctionConfig {
 }
 
 impl LintConfig {
-    /// Every rule name in `per-file-ignores`, for the same validation as
+    /// Every rule and group name in `per-file-ignores`, for the same validation as
     /// [`LintSettings::named_rules`].
     pub fn per_file_rules(&self) -> impl Iterator<Item = &str> {
         self.per_file_ignores
@@ -250,17 +258,17 @@ mod tests {
     fn an_empty_enable_runs_only_the_default_rules() {
         let settings = LintSettings::default();
 
-        assert!(!settings.selects_with_default("noisy", false));
-        assert!(settings.selects_with_default("quiet", true));
+        assert!(!settings.selects_in_group("noisy", Group::Pedantic));
+        assert!(settings.selects_in_group("quiet", Group::Style));
     }
 
     #[test]
     fn extend_enable_adds_to_the_default_rules() {
         let settings = LintSettings::default().with_overrides(&extended(&["noisy"]));
 
-        assert!(settings.selects_with_default("noisy", false));
-        assert!(settings.selects_with_default("quiet", true));
-        assert!(!settings.selects_with_default("other-noisy", false));
+        assert!(settings.selects_in_group("noisy", Group::Pedantic));
+        assert!(settings.selects_in_group("quiet", Group::Style));
+        assert!(!settings.selects_in_group("other-noisy", Group::Pedantic));
     }
 
     #[test]
@@ -272,20 +280,20 @@ mod tests {
         };
         let settings = LintSettings::default().with_overrides(&file);
 
-        assert!(settings.selects_with_default("quiet", true));
-        assert!(settings.selects_with_default("noisy", false));
-        assert!(!settings.selects_with_default("other-quiet", true));
+        assert!(settings.selects_in_group("quiet", Group::Style));
+        assert!(settings.selects_in_group("noisy", Group::Pedantic));
+        assert!(!settings.selects_in_group("other-quiet", Group::Style));
     }
 
     #[test]
     fn all_turns_on_every_rule() {
         let settings = settings(&[ALL_RULES], &[]);
 
-        assert!(settings.selects_with_default("noisy", false));
-        assert!(settings.selects_with_default("quiet", true));
+        assert!(settings.selects_in_group("noisy", Group::Pedantic));
+        assert!(settings.selects_in_group("quiet", Group::Style));
 
         let extended = LintSettings::default().with_overrides(&extended(&[ALL_RULES]));
-        assert!(extended.selects_with_default("noisy", false));
+        assert!(extended.selects_in_group("noisy", Group::Pedantic));
     }
 
     #[test]
@@ -297,7 +305,50 @@ mod tests {
         };
         let settings = LintSettings::default().with_overrides(&file);
 
-        assert!(!settings.selects_with_default("noisy", false));
+        assert!(!settings.selects_in_group("noisy", Group::Pedantic));
+    }
+
+    #[test]
+    fn a_group_turns_its_rules_on_or_off() {
+        let extended = LintSettings::default().with_overrides(&extended(&["pedantic"]));
+        assert!(extended.selects("naming-convention"));
+        assert!(extended.selects("bool-comparison"));
+
+        let only = settings(&["correctness", "pedantic"], &[]);
+        assert!(only.selects("duplicate-case"));
+        assert!(only.selects("naming-convention"));
+        assert!(!only.selects("bool-comparison"));
+
+        let without = settings(&[], &["style"]);
+        assert!(!without.selects("bool-comparison"));
+        assert!(without.selects("duplicate-case"));
+    }
+
+    #[test]
+    fn a_rule_beats_its_group() {
+        let left_out = settings(&["pedantic"], &["naming-convention"]);
+        assert!(!left_out.selects("naming-convention"));
+        assert!(left_out.selects("complex-function"));
+
+        let kept = LintSettings {
+            disable: vec!["style".to_string()],
+            ..LintSettings::default().with_overrides(&extended(&["bool-comparison"]))
+        };
+        assert!(kept.selects("bool-comparison"));
+        assert!(!kept.selects("compound-assignment"));
+    }
+
+    #[test]
+    fn a_group_beats_all() {
+        let settings = settings(&[ALL_RULES], &["pedantic"]);
+
+        assert!(settings.selects("bool-comparison"));
+        assert!(!settings.selects("naming-convention"));
+    }
+
+    #[test]
+    fn disable_beats_enable_for_the_same_group() {
+        assert!(!settings(&["style"], &["style"]).selects("bool-comparison"));
     }
 
     #[test]
@@ -307,8 +358,8 @@ mod tests {
             .with_overrides(&extended(&["first"]))
             .with_overrides(&flags);
 
-        assert!(settings.selects_with_default("first", false));
-        assert!(settings.selects_with_default("second", false));
+        assert!(settings.selects_in_group("first", Group::Pedantic));
+        assert!(settings.selects_in_group("second", Group::Pedantic));
     }
 
     #[test]
@@ -318,8 +369,8 @@ mod tests {
             .with_overrides(&extended(&["noisy"]))
             .with_overrides(&flags);
 
-        assert!(settings.selects_with_default("quiet", true));
-        assert!(!settings.selects_with_default("noisy", false));
+        assert!(settings.selects_in_group("quiet", Group::Style));
+        assert!(!settings.selects_in_group("noisy", Group::Pedantic));
     }
 
     #[test]
