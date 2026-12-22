@@ -96,15 +96,15 @@ mod tests {
 
     use super::{FixStop, MAX_FIX_PASSES, fix_until_stable, settle};
     use crate::rules::RuleOptions;
-    use crate::test_support::lint_all;
+    use crate::test_support::{all_but_missing_types, lint_all_but_missing_types};
     use crate::{Diagnostic, Fix};
 
     fn fix_all(source: &str) -> super::FixOutcome {
         fix_until_stable(
             source,
-            lint_all(source),
+            lint_all_but_missing_types(source),
             &RuleOptions::default(),
-            |_| true,
+            all_but_missing_types,
             |_| true,
         )
     }
@@ -176,9 +176,9 @@ function f(a, b, x) {
         let source = "function f(a) { return a == true; }";
         let outcome = fix_until_stable(
             source,
-            lint_all(source),
+            lint_all_but_missing_types(source),
             &RuleOptions::default(),
-            |_| true,
+            all_but_missing_types,
             Fix::is_safe,
         );
 

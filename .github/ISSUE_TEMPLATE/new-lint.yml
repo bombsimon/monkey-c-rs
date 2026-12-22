@@ -23,13 +23,14 @@ body:
     id: group
     attributes:
       label: Group
-      description: Only `pedantic` rules are off by default
+      description: Only `pedantic` and `beta` rules are off by default
       options:
         - correctness
         - suspicious
         - style
         - complexity
         - pedantic
+        - beta
     validations:
       required: true
   - type: textarea

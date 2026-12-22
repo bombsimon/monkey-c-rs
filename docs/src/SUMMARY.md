@@ -23,6 +23,7 @@
     - [invalid-directive](linter/rules/invalid-directive/README.md)
     - [lang-format-arguments](linter/rules/lang-format-arguments/README.md)
     - [local-shadows-member](linter/rules/local-shadows-member/README.md)
+    - [missing-type-annotation](linter/rules/missing-type-annotation/README.md)
     - [naming-convention](linter/rules/naming-convention/README.md)
     - [needless-bool](linter/rules/needless-bool/README.md)
     - [negated-comparison](linter/rules/negated-comparison/README.md)

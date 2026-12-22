@@ -83,6 +83,7 @@ in the settings and flags:
 | `style`       | Code with a more common way to write it                | On      |
 | `complexity`  | Code that's more complicated than it has to be         | On      |
 | `pedantic`    | Opinionated or noisy rules, not for every project      | Off     |
+| `beta`        | Rules still being worked on, which may be wrong        | Off     |
 
 To get the opinionated rules too, except for one you disagree with:
 
@@ -102,6 +103,7 @@ The most specific name wins, so a rule beats its group and a group beats `all`,
 whichever list they're in. When the same name is both enabled and disabled, it's
 disabled. The [rules table](rules) and `rafiki lint --list-rules` show which
 group each rule is in. A rule added in a later version follows its group.
+A `beta` rule moves to another group once it's finished.
 
 ## Suppressing findings
 

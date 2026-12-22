@@ -15,7 +15,8 @@
 //!    from `SUMMARY.md`. Run `just update-docs` to refresh the rules table. Mark a fix that
 //!    changes what the code does with [`Fix::into_unsafe`], and the rule as
 //!    [`rules::FixAvailability::Unsafe`]. Put a rule that's too noisy or opinionated for every
-//!    project in [`rules::Group::Pedantic`], so it only runs when asked for.
+//!    project in [`rules::Group::Pedantic`], and one that isn't finished in
+//!    [`rules::Group::Beta`], so they only run when asked for.
 //!
 //! Findings silenced by a `rafiki: ignore` comment are dropped by [`lint`], so a rule never has to
 //! look at comments for that.
@@ -229,7 +230,7 @@ mod test_support {
     use monkey_c_parser::ast::{Ast, FunctionDecl, Stmt};
     use monkey_c_parser::parser::Parser;
 
-    use crate::rules::{RuleOptions, unused_ignore};
+    use crate::rules::{RuleOptions, missing_type_annotation, unused_ignore};
     use crate::suppression::ignore_fix;
     use crate::{Diagnostic, apply_fixes, lint_selected};
 
@@ -240,9 +241,14 @@ mod test_support {
         lint_selected(&output, src, &RuleOptions::default(), selected)
     }
 
-    /// The findings of every rule in `src`.
-    pub(crate) fn lint_all(src: &str) -> Vec<Diagnostic> {
-        lint_where(src, |_| true)
+    /// Every rule but `missing-type-annotation`, since most examples are untyped.
+    pub(crate) fn all_but_missing_types(rule: &str) -> bool {
+        rule != missing_type_annotation::RULE
+    }
+
+    /// The findings of [`all_but_missing_types`] in `src`.
+    pub(crate) fn lint_all_but_missing_types(src: &str) -> Vec<Diagnostic> {
+        lint_where(src, all_but_missing_types)
     }
 
     /// The findings of `rules` in `src`.
@@ -264,7 +270,9 @@ mod test_support {
     /// `src` after silencing its first `rule` finding with [`ignore_fix`].
     pub(crate) fn ignored(src: &str, rule: &str) -> Option<String> {
         let output = Parser::new(src).parse().expect("parse");
-        let finding = lint_all(src).into_iter().find(|d| d.rule == rule)?;
+        let finding = lint_all_but_missing_types(src)
+            .into_iter()
+            .find(|d| d.rule == rule)?;
 
         Some(apply_fixes(src, [&ignore_fix(&output, src, &finding)?]))
     }

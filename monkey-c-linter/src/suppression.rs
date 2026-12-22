@@ -637,7 +637,7 @@ fn collect_stmt(stmt: &Stmt, spans: &mut Vec<Span>) {
 mod tests {
     use super::*;
     use crate::apply_fixes;
-    use crate::test_support::{ignored, lint_all, lint_where};
+    use crate::test_support::{ignored, lint_all_but_missing_types, lint_where};
 
     fn comment(text: &str) -> CommentStmt {
         CommentStmt {
@@ -667,12 +667,15 @@ mod tests {
 
     /// The rule names of the findings left after suppression.
     fn rules(src: &str) -> Vec<&'static str> {
-        lint_all(src).iter().map(|d| d.rule).collect()
+        lint_all_but_missing_types(src)
+            .iter()
+            .map(|d| d.rule)
+            .collect()
     }
 
     /// The messages of the findings `rule` reports.
     fn messages(src: &str, rule: &str) -> Vec<String> {
-        lint_all(src)
+        lint_all_but_missing_types(src)
             .into_iter()
             .filter(|d| d.rule == rule)
             .map(|d| d.message)
@@ -681,7 +684,7 @@ mod tests {
 
     /// `src` after applying every fix once, as `rafiki lint --fix` does.
     fn fixed(src: &str) -> String {
-        let findings = lint_all(src);
+        let findings = lint_all_but_missing_types(src);
 
         apply_fixes(src, findings.iter().filter_map(|d| d.fix.as_ref()))
     }
@@ -1012,7 +1015,7 @@ var a = 1; // rafiki: ignore[compound-assignment]
     #[test]
     fn does_not_report_rules_that_are_not_selected() {
         let src = r#"
-var a = 1; // rafiki: ignore[compound-assignment]
+var a as Number = 1; // rafiki: ignore[compound-assignment]
 "#;
         let findings = lint_where(src, |rule| rule != "compound-assignment");
 
@@ -1022,7 +1025,7 @@ var a = 1; // rafiki: ignore[compound-assignment]
     #[test]
     fn unused_ignore_can_be_turned_off() {
         let src = r#"
-var a = 1; // rafiki: ignore[compound-assignment]
+var a as Number = 1; // rafiki: ignore[compound-assignment]
 "#;
         let findings = lint_where(src, |rule| rule != unused_ignore::RULE);
 

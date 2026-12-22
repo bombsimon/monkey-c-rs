@@ -25,6 +25,7 @@ what the code does, and only run with
 | [`invalid-directive`](./invalid-directive)             | A `rafiki:` comment that isn't a valid directive                  | None   | `correctness` | On      |
 | [`lang-format-arguments`](./lang-format-arguments)     | A `Lang.format` call whose placeholders don't match its arguments | None   | `correctness` | On      |
 | [`local-shadows-member`](./local-shadows-member)       | A local with the same name as a member that's never set           | None   | `suspicious`  | On      |
+| [`missing-type-annotation`](./missing-type-annotation) | A parameter, return type or member variable without a type        | None   | `beta`        | Off     |
 | [`naming-convention`](./naming-convention)             | Names that don't follow Garmin's coding conventions               | None   | `pedantic`    | Off     |
 | [`needless-bool`](./needless-bool)                     | Returning `true` or `false` from a condition                      | Unsafe | `complexity`  | On      |
 | [`negated-comparison`](./negated-comparison)           | `!(a == b)` instead of `a != b`                                   | Safe   | `style`       | On      |

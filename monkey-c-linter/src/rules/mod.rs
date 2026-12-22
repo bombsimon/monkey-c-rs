@@ -12,6 +12,7 @@ pub mod ifs_same_cond;
 pub mod invalid_directive;
 pub mod lang_format_arguments;
 pub mod local_shadows_member;
+pub mod missing_type_annotation;
 pub mod naming_convention;
 pub mod needless_bool;
 pub mod negated_comparison;
@@ -57,6 +58,8 @@ pub enum Group {
     Complexity,
     /// Opinionated or noisy rules that not every project agrees with.
     Pedantic,
+    /// Rules that aren't finished, which move to another group once they are.
+    Beta,
 }
 
 impl Group {
@@ -66,6 +69,7 @@ impl Group {
         Self::Style,
         Self::Complexity,
         Self::Pedantic,
+        Self::Beta,
     ];
 
     pub fn name(self) -> &'static str {
@@ -75,11 +79,12 @@ impl Group {
             Self::Style => "style",
             Self::Complexity => "complexity",
             Self::Pedantic => "pedantic",
+            Self::Beta => "beta",
         }
     }
 
     pub fn enabled_by_default(self) -> bool {
-        self != Self::Pedantic
+        !matches!(self, Self::Pedantic | Self::Beta)
     }
 }
 
@@ -178,6 +183,12 @@ pub const ALL: &[Rule] = &[
         summary: "A local with the same name as a member that's never set",
         fix: FixAvailability::None,
         group: Group::Suspicious,
+    },
+    Rule {
+        name: missing_type_annotation::RULE,
+        summary: "A parameter, return type or member variable without a type",
+        fix: FixAvailability::None,
+        group: Group::Beta,
     },
     Rule {
         name: naming_convention::RULE,
